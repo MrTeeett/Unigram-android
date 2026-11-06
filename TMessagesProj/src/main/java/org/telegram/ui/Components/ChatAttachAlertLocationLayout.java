@@ -1390,6 +1390,9 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         for (int i = providers.size() - 1; i >= 0; i--) {
             l = lm.getLastKnownLocation(providers.get(i));
             if (l != null) {
+                if (org.unigram.android.settings.UnigramGeneralHooks.fixDriftingForGoogleMaps()) {
+                    org.unigram.android.settings.location.NekoLocation.transform(l);
+                }
                 break;
             }
         }

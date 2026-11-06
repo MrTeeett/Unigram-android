@@ -1,5 +1,7 @@
 package org.telegram.ui.Stars;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.scaleRect;
 
@@ -82,7 +84,7 @@ public class StarReactionsOverlay extends View {
         longPressRunnable = () -> {
             if (cell == null) return;
             try {
-                cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (!UnigramChatSettings.bool("DisableVibration")) cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             } catch (Exception ignored) {}
             onTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0));
 
@@ -365,7 +367,7 @@ public class StarReactionsOverlay extends View {
         if (btn != null) btn.startAnimation();
         if (send) {
             try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
             } catch (Exception ignore) {}
             StarsController.getInstance(chatActivity.getCurrentAccount()).sendPaidReaction(msg, chatActivity, +1, true, false, null);
         }

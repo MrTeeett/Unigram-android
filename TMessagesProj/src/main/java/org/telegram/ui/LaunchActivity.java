@@ -8,6 +8,14 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
+import org.unigram.android.settings.icons.IconsResources;
+
+import android.content.res.Resources;
+
+import android.content.res.AssetManager;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -401,8 +409,29 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private FrameMetricsOverlayView frameMetricsOverlayView;
     // private RefreshRateController refreshRateController;
 
+    private AssetManager iconsAsset;
+    private IconsResources customResources;
+
+    @Override
+    public Resources getResources() {
+        if (iconsAsset != super.getResources().getAssets()) {
+            customResources = new IconsResources(super.getResources());
+            iconsAsset = super.getResources().getAssets();
+        }
+        return customResources;
+    }
+
+    private boolean unigramProfileRedirected;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (!org.unigram.android.security.UnigramDeviceProfile.startApplication()) {
+            super.onCreate(savedInstanceState);
+            unigramProfileRedirected = true;
+            org.unigram.android.security.UnigramDeviceProfile.showGate(this);
+            finish();
+            return;
+        }
         isActive = true;
         activeInstanceCount++;
         if (BuildVars.DEBUG_VERSION) {
@@ -416,7 +445,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         instance = this;
-        ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -2873,7 +2901,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 req.hash = phoneHash;
                                 req.settings = new TLRPC.TL_codeSettings();
                                 req.settings.allow_flashcall = false;
-                                req.settings.allow_app_hash = req.settings.allow_firebase = PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices();
+                                req.settings.allow_app_hash = req.settings.allow_firebase = PushListenerController.getProvider().hasServices();
                                 SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
                                 if (req.settings.allow_app_hash) {
                                     preferences.edit().putString("sms_hash", BuildVars.getSmsHash()).apply();
@@ -3424,7 +3452,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (fragment != null) {
                 Bulletin.make(fragment, layout, duration).show();
                 try {
-                    fragment.fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) fragment.fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {}
             }
         });
@@ -6896,12 +6924,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onPause() {
+        if (unigramProfileRedirected) { super.onPause(); return; }
         super.onPause();
         isResumed = false;
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
         ApplicationLoader.mainInterfacePaused = true;
+        org.unigram.android.settings.UnigramServerSync.backgroundChanged();
         int account = currentAccount;
         Utilities.stageQueue.postRunnable(() -> {
             ApplicationLoader.mainInterfacePausedStageQueue = true;
@@ -6953,6 +6983,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onStart() {
+        if (unigramProfileRedirected) { super.onStart(); return; }
         super.onStart();
         isStarted = true;
         PipCoordinator.getInstance().onActivityStart(this);
@@ -6966,6 +6997,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onStop() {
+        if (unigramProfileRedirected) { super.onStop(); return; }
         super.onStop();
         GramWalletStorageAuth.onActivityStopped(this);
         isStarted = false;
@@ -7095,6 +7127,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onDestroy() {
         GramWalletStorageAuth.onActivityDestroyed(this);
         PipCoordinator.getInstance().onActivityDestroy(this);
+        if (unigramProfileRedirected) { super.onDestroy(); return; }
         isActive = false;
         activeInstanceCount--;
         if (debugThemeReceiver != null) {
@@ -7208,6 +7241,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onResume() {
+        if (unigramProfileRedirected) { super.onResume(); return; }
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
@@ -7225,6 +7259,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 4096);
         MediaController.getInstance().setFeedbackView(feedbackView = actionBarLayout.getView(), true);
         ApplicationLoader.mainInterfacePaused = false;
+        org.unigram.android.settings.UnigramServerSync.foregroundChanged();
         MessagesController.getInstance(currentAccount).sortDialogs(null);
         showLanguageAlert(false);
         Utilities.stageQueue.postRunnable(() -> {

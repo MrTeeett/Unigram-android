@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.find;
 import static org.telegram.messenger.AndroidUtilities.replaceTags;
@@ -19,6 +21,9 @@ import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.res.Configuration;
+import org.unigram.android.translation.donor.NaConfig;
+import org.unigram.android.translation.donor.helpers.MessageHelper;
+
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -228,6 +233,7 @@ public class MessageObject {
     public int dateKeyInt;
     public String monthKey;
     public boolean deleted;
+    public boolean unigramDeleted;
     public boolean deletedByThanos;
     public float audioProgress;
     public float forceSeekTo = -1;
@@ -267,7 +273,7 @@ public class MessageObject {
     public boolean expandedExplanation;
     public boolean forceShowPollResults;
 
-    public boolean isSpoilersRevealed;
+    public boolean isSpoilersRevealed = UnigramChatSettings.bool("showSpoilersDirectly");
     public boolean isMediaSpoilersRevealed;
     public boolean isMediaSpoilersRevealedInSharedMedia;
     public boolean revealingMediaSpoilers;
@@ -650,6 +656,7 @@ public class MessageObject {
     }
 
     public boolean hasMediaSpoilers() {
+        if (UnigramChatSettings.bool("showSpoilersDirectly")) return false;
         return !isRepostPreview && (messageOwner.media != null && messageOwner.media.spoiler || needDrawBluredPreview()) || isHiddenSensitive();
     }
 
@@ -716,7 +723,7 @@ public class MessageObject {
     }
 
     public boolean shouldDrawReactionsInLayout() {
-        return true;
+        return !UnigramChatSettings.bool("HideReactions");
     }
 
     public TLRPC.MessagePeerReaction getRandomUnreadReaction() {
@@ -3824,27 +3831,44 @@ public class MessageObject {
     public boolean translated = false;
     public boolean summarized = false;
     public boolean updateTranslation(boolean force) {
+        org.unigram.android.translation.UnigramTranslationMessages.track(this);
         boolean replyUpdated = replyMessageObject != null && replyMessageObject != this && replyMessageObject.updateTranslation(force);
         TranslateController translateController = MessagesController.getInstance(currentAccount).getTranslateController();
-        final TLRPC.TL_textWithEntities translatedText = messageOwner != null ? (messageOwner.voiceTranscriptionOpen ? messageOwner.translatedVoiceTranscription : messageOwner.translatedText) : null;
+        final boolean voiceTranscriptionOpen = messageOwner != null && messageOwner.voiceTranscriptionOpen;
+        final boolean manualTranslated = translateController.isManualTranslated(this);
+        final boolean autoTranslated = TranslateController.isTranslatable(this) && translateController.isTranslatingDialog(getDialogId());
+        final int translatorMode = NaConfig.INSTANCE.getTranslatorMode().Int();
+        final boolean keepOriginal = MessageHelper.shouldKeepOriginalForDisplay(translatorMode, manualTranslated, autoTranslated);
+        final TLRPC.TL_textWithEntities translatedText = messageOwner != null ? (voiceTranscriptionOpen ? messageOwner.translatedVoiceTranscription : messageOwner.translatedText) : null;
         final TLRPC.TL_textWithEntities summarizedText = messageOwner != null && messageOwner.summarizedOpen ? messageOwner.summaryText : null;
         final TLRPC.TL_textWithEntities summarizeTranslatedText = messageOwner != null && messageOwner.summarizedOpen ? messageOwner.translatedSummaryText : null;
-        if (
+        final boolean showSummarizedTranslated =
             summarizeTranslatedText != null &&
             messageOwner != null &&
             messageOwner.summarizedOpen &&
             TranslateController.isSummarizable(this) &&
-            TranslateController.isTranslatable(this) &&
-            translateController.isTranslatingDialog(getDialogId()) &&
-            !translateController.isTranslateDialogHidden(getDialogId()) &&
-            TextUtils.equals(translateController.getDialogTranslateTo(getDialogId()), messageOwner.translatedSummaryLanguage)
-        ) {
-            if (summarized && translated) {
+            (
+                (
+                    autoTranslated &&
+                    !translateController.isTranslateDialogHidden(getDialogId()) &&
+                    TextUtils.equals(translateController.getDialogTranslateTo(getDialogId()), messageOwner.translatedSummaryLanguage)
+                ) || (
+                    manualTranslated &&
+                    messageOwner.translatedSummaryLanguage != null
+                )
+            );
+        if (showSummarizedTranslated) {
+            final String translatedSummaryText = MessageHelper.buildTranslatedDisplayText(
+                summarizedText != null ? summarizedText.text : null,
+                summarizeTranslatedText,
+                keepOriginal
+            );
+            if (summarized && translated && TextUtils.equals(messageText, translatedSummaryText)) {
                 return replyUpdated || false;
             }
             summarized = true;
             translated = true;
-            applyNewText(summarizeTranslatedText.text);
+            applyNewText(translatedSummaryText);
             generateCaption();
             return replyUpdated || true;
         } else if (
@@ -3853,7 +3877,7 @@ public class MessageObject {
             TranslateController.isSummarizable(this) &&
             summarizedText != null
         ) {
-            if (summarized && !translated) {
+            if (summarized && !translated && TextUtils.equals(messageText, summarizedText.text)) {
                 return replyUpdated || false;
             }
             summarized = true;
@@ -3862,14 +3886,16 @@ public class MessageObject {
             generateCaption();
             return replyUpdated || true;
         } else if (
+            (autoTranslated || manualTranslated) &&
             messageOwner != null &&
-            TranslateController.isTranslatable(this) &&
-            translateController.isTranslatingDialog(getDialogId()) &&
-            !translateController.isTranslateDialogHidden(getDialogId()) &&
             (translatedText != null || messageOwner.translatedPoll != null || messageOwner.translatedRichMessage != null) &&
-            TextUtils.equals(translateController.getDialogTranslateTo(getDialogId()), messageOwner.translatedToLanguage)
+            (manualTranslated ||
+                TextUtils.equals(translateController.getDialogTranslateTo(getDialogId()), messageOwner.translatedToLanguage)
+            )
         ) {
-            if (translated && !summarized) {
+            final boolean shouldKeepOriginalText = keepOriginal && !voiceTranscriptionOpen && messageOwner.translatedPoll == null;
+            final String translatedDisplayText = translatedText != null ? MessageHelper.buildTranslatedDisplayText(messageOwner.message, translatedText, shouldKeepOriginalText) : null;
+            if (translated && !summarized && (translatedDisplayText == null || TextUtils.equals(messageText, translatedDisplayText))) {
                 return replyUpdated || false;
             }
             translated = true;
@@ -3877,7 +3903,7 @@ public class MessageObject {
             if (type == TYPE_ARTICLE) {
                 generateLayout(null);
             } else if (translatedText != null) {
-                applyNewText(translatedText.text);
+                applyNewText(translatedDisplayText);
                 generateCaption();
             }
             return replyUpdated || true;
@@ -3887,6 +3913,7 @@ public class MessageObject {
             if (type == TYPE_ARTICLE) {
                 generateLayout(null);
             } else {
+                messageOwner.translated = translated;
                 applyNewText(messageOwner.message);
                 generateCaption();
             }
@@ -7880,8 +7907,8 @@ public class MessageObject {
         if (messageOwner.translatedSummaryText != null && summarized && translated) {
             captionSummarized = true;
             captionTranslated = true;
-            text = messageOwner.translatedSummaryText.text;
-            entities = messageOwner.translatedSummaryText.entities;
+            text = messageText != null ? messageText.toString() : messageOwner.translatedSummaryText.text;
+            entities = MessageHelper.getEntitiesForText(this, text, true);
         } else if (messageOwner.summaryText != null && summarized) {
             captionSummarized = true;
             captionTranslated = false;
@@ -7890,8 +7917,8 @@ public class MessageObject {
         } else if (messageOwner.translatedText != null && translated) {
             captionSummarized = false;
             captionTranslated = true;
-            text = messageOwner.translatedText.text;
-            entities = messageOwner.translatedText.entities;
+            text = messageText != null ? messageText.toString() : messageOwner.translatedText.text;
+            entities = MessageHelper.getEntitiesForText(this, text, false);
         } else {
             captionSummarized = false;
             captionTranslated = false;
@@ -7941,6 +7968,7 @@ public class MessageObject {
             if (captionLinksHidden) {
                 removeLinks(caption);
             }
+            caption = org.unigram.android.settings.UnigramChatHooks.filterZalgo(caption);
         }
     }
 
@@ -8229,23 +8257,7 @@ public class MessageObject {
     }
 
     public ArrayList<TLRPC.MessageEntity> getEntities() {
-        if (messageOwner == null) return null;
-        if (summarized) {
-            if (translated && messageOwner.translatedSummaryText != null) {
-                return messageOwner.translatedSummaryText.entities;
-            } else if (messageOwner.summaryText != null) {
-                return messageOwner.summaryText.entities;
-            }
-            return null;
-        }
-        if (translated) {
-            if (messageOwner.voiceTranscriptionOpen) {
-                return messageOwner.translatedVoiceTranscription != null ? messageOwner.translatedVoiceTranscription.entities : null;
-            } else {
-                return messageOwner.translatedText != null ? messageOwner.translatedText.entities : null;
-            }
-        }
-        return messageOwner.entities;
+        return MessageHelper.getEntitiesForText(this, messageText, summarized);
     }
 
     public Spannable replaceAnimatedEmoji(CharSequence text, Paint.FontMetricsInt fontMetricsInt) {
@@ -8965,6 +8977,7 @@ public class MessageObject {
     }
 
     public void generateLayout(TLRPC.User fromUser) {
+        messageText = org.unigram.android.settings.UnigramChatHooks.filterZalgo(messageText);
         if (type == TYPE_ARTICLE) {
             final int maxWidth = getMaxMessageTextWidth();
             if (richLayout == null || messageOwner != null && richLayout.needsUpdate(getDisplayRichMessage(), maxWidth)) {
@@ -10487,6 +10500,7 @@ public class MessageObject {
     }
 
     public boolean canSetReaction() {
+        if (unigramDeleted) return false;
         if (isEphemeral()) {
             return false;
         }
@@ -11944,7 +11958,7 @@ public class MessageObject {
     }
 
     public boolean canEditMessage(TLRPC.Chat chat) {
-        return !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
+        return !unigramDeleted && !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
     }
 
     public boolean canEditMessageScheduleTime(TLRPC.Chat chat) {
@@ -11952,12 +11966,14 @@ public class MessageObject {
     }
 
     public boolean canForwardMessage() {
+        if (unigramDeleted) return false;
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
         return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;
     }
 
     public boolean canEditMedia() {
+        if (unigramDeleted) return false;
         if (isSecretMedia() || isEphemeralAndNotWelcome()) {
             return false;
         } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPhoto) {
@@ -11971,7 +11987,7 @@ public class MessageObject {
     }
 
     public boolean canEditMessageAnytime(TLRPC.Chat chat) {
-        return canEditMessageAnytime(currentAccount, messageOwner, chat);
+        return !unigramDeleted && canEditMessageAnytime(currentAccount, messageOwner, chat);
     }
 
     public static boolean canEditMessageAnytime(int currentAccount, TLRPC.Message message, TLRPC.Chat chat) {
@@ -12089,6 +12105,7 @@ public class MessageObject {
     }
 
     public boolean canDeleteMessage(boolean inScheduleMode, TLRPC.Chat chat) {
+        if (unigramDeleted) return false;
         return (
             isStory() && messageOwner != null && messageOwner.dialog_id == UserConfig.getInstance(currentAccount).getClientUserId() ||
             eventId == 0 && sponsoredId == null && canDeleteMessage(currentAccount, inScheduleMode, messageOwner, chat) || isEphemeral()

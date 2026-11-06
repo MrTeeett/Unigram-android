@@ -1,5 +1,9 @@
 package org.telegram.tgnet;
 
+import org.unigram.android.settings.DnsFactory;
+
+import org.unigram.android.settings.MtProtoMetadata;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -165,6 +169,10 @@ public class ConnectionsManager extends BaseController {
         }
     }
 
+    public boolean getForceTryIPv6() {
+        return forceTryIpV6;
+    }
+
     public void discardConnection(int dcId, int connectionType) {
         Utilities.stageQueue.postRunnable(() -> {
             native_discardConnection(currentAccount, dcId, connectionType);
@@ -212,6 +220,7 @@ public class ConnectionsManager extends BaseController {
 
     public ConnectionsManager(int instance) {
         super(instance);
+        org.unigram.android.security.UnigramDeviceProfile.requireReady();
         connectionState = native_getConnectionState(currentAccount);
         String deviceModel;
         String systemLangCode;
@@ -261,6 +270,21 @@ public class ConnectionsManager extends BaseController {
         String fingerprint = AndroidUtilities.getCertificateSHA256Fingerprint();
 
         int timezoneOffset = (TimeZone.getDefault().getRawOffset() + TimeZone.getDefault().getDSTSavings()) / 1000;
+        MtProtoMetadata.Values metadata = MtProtoMetadata.resolve(
+                deviceModel,
+                systemVersion,
+                appVersion,
+                langCode,
+                systemLangCode,
+                timezoneOffset
+        );
+        deviceModel = metadata.deviceModel;
+        systemVersion = metadata.systemVersion;
+        appVersion = metadata.appVersion;
+        langCode = metadata.langCode;
+        systemLangCode = metadata.systemLangCode;
+        timezoneOffset = metadata.timezoneOffset;
+
         SharedPreferences mainPreferences;
         if (currentAccount == 0) {
             mainPreferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
@@ -273,6 +297,7 @@ public class ConnectionsManager extends BaseController {
             userPremium = getUserConfig().getCurrentUser().premium;
         }
         init(SharedConfig.buildVersion(), TLRPC.LAYER, BuildVars.APP_ID, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
+        org.unigram.android.security.UnigramDeviceProfile.requireReady();
     }
 
     private String getRegId() {
@@ -419,7 +444,10 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
-    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+    private void sendRequestInternal(TLObject object, RequestDelegate originalCompletion, RequestDelegateTimestamp originalTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        final org.unigram.android.settings.UnigramGhostRequests.Intercept ghost = org.unigram.android.settings.UnigramGhostRequests.intercept(currentAccount, object, originalCompletion, originalTimestamp);
+        final RequestDelegate onComplete = ghost.completion;
+        final RequestDelegateTimestamp onCompleteTimestamp = ghost.timestampCompletion;
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
@@ -512,7 +540,11 @@ public class ConnectionsManager extends BaseController {
                     downloadSize = ((TLRPC.TL_upload_getCdnFile) object).limit;
                 }
             }
-            native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
+            if (ghost.response != null) {
+                buffer.reuse();
+                org.unigram.android.settings.UnigramGhostRequests.reply(ghost.response, response -> onRequestComplete(currentAccount, requestToken,
+                        response.address, 0, null, ApplicationLoader.getCurrentNetworkType(), 0, 0, datacenterId));
+            } else native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -682,25 +714,28 @@ public class ConnectionsManager extends BaseController {
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
             }
         }
+        boolean sendRealOptionalMetadata = MtProtoMetadata.shouldSendRealOptionalMetadata();
         String installer = "";
-        try {
-            Context context = ApplicationLoader.applicationContext;
-            if (Build.VERSION.SDK_INT >= 30) {
-                InstallSourceInfo installSourceInfo = context.getPackageManager().getInstallSourceInfo(context.getPackageName());
-                if (installSourceInfo != null) {
-                    installer = installSourceInfo.getInitiatingPackageName();
-                    if (installer == null) {
-                        installer = installSourceInfo.getInstallingPackageName();
+        if (sendRealOptionalMetadata) {
+            try {
+                Context context = ApplicationLoader.applicationContext;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    InstallSourceInfo installSourceInfo = context.getPackageManager().getInstallSourceInfo(context.getPackageName());
+                    if (installSourceInfo != null) {
+                        installer = installSourceInfo.getInitiatingPackageName();
+                        if (installer == null) {
+                            installer = installSourceInfo.getInstallingPackageName();
+                        }
                     }
+                } else {
+                    installer = context.getPackageManager().getInstallerPackageName(context.getPackageName());
                 }
-            } else {
-                installer = context.getPackageManager().getInstallerPackageName(context.getPackageName());
-            }
-        } catch (Throwable ignore) {
+            } catch (Throwable ignore) {
 
-        }
-        if (installer == null) {
-            installer = "";
+            }
+            if (installer == null) {
+                installer = "";
+            }
         }
         String packageId = "";
         try {
@@ -712,12 +747,12 @@ public class ConnectionsManager extends BaseController {
             packageId = "";
         }
 
-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), sendRealOptionalMetadata ? SharedConfig.measureDevicePerformanceClass() : -1);
         checkConnection();
     }
 
     public static void setLangCode(String langCode) {
-        langCode = langCode.replace('_', '-').toLowerCase();
+        langCode = MtProtoMetadata.resolveLangCodeUpdate(langCode);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             native_setLangCode(a, langCode);
         }
@@ -741,7 +776,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void setSystemLangCode(String langCode) {
-        langCode = langCode.replace('_', '-').toLowerCase();
+        langCode = MtProtoMetadata.resolveSystemLangCodeUpdate(langCode);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             native_setSystemLangCode(a, langCode);
         }
@@ -878,6 +913,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static int getInitFlags() {
+        if (!MtProtoMetadata.shouldSendRealOptionalMetadata()) return 0;
         int flags = 0;
         EmuDetector detector = EmuDetector.with(ApplicationLoader.applicationContext);
         if (detector.detect()) {
@@ -909,6 +945,14 @@ public class ConnectionsManager extends BaseController {
                     return;
                 }
                 lastDnsRequestTime = System.currentTimeMillis();
+                if (org.unigram.android.settings.UnigramGeneralSettings.integer("DnsType") == 1 || org.unigram.android.settings.UnigramGeneralSettings.integer("DnsType") == 3) {
+                    FileLog.d("start custom dns txt task");
+                    DnsTxtLoadTask task = new DnsTxtLoadTask(currentAccount);
+                    task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
+                    currentTask = task;
+                    return;
+                }
+
                 if (second == 2) {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("start mozilla txt task");
@@ -1160,7 +1204,7 @@ public class ConnectionsManager extends BaseController {
                 if (hasStrangeIpv4) {
                     return USE_IPV4_IPV6_RANDOM;
                 }
-                if (!hasIpv4) {
+                if (!hasIpv4 || org.unigram.android.settings.UnigramGeneralSettings.bool("IPv6")) {
                     return USE_IPV6_ONLY;
                 }
             }
@@ -1188,7 +1232,23 @@ public class ConnectionsManager extends BaseController {
             addresses.add(address);
         }
 
+        private ResolvedDomain dnsFactoryLookup() {
+            ArrayList<String> addresses = new ArrayList<>();
+            try {
+                InetAddress[] resolvedAddresses = DnsFactory.lookup(currentHostName).toArray(new InetAddress[0]);
+                for (InetAddress address : resolvedAddresses) {
+                    addresses.add(address.getHostAddress());
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            return addresses.isEmpty() ? null : new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+        }
+
         protected ResolvedDomain doInBackground(Void... voids) {
+            if (org.unigram.android.settings.UnigramGeneralSettings.integer("DnsType") != 0) {
+                return dnsFactoryLookup();
+            }
             ByteArrayOutputStream outbuf = null;
             InputStream httpConnectionStream = null;
             boolean done = false;
@@ -1273,6 +1333,62 @@ public class ConnectionsManager extends BaseController {
                 }
             }
             resolvingHostnameTasks.remove(currentHostName);
+        }
+    }
+
+    private static class DnsTxtLoadTask extends AsyncTask<Void, Void, NativeByteBuffer> {
+
+        private int currentAccount;
+        private int responseDate;
+
+        public DnsTxtLoadTask(int instance) {
+            super();
+            currentAccount = instance;
+        }
+
+        protected NativeByteBuffer doInBackground(Void... voids) {
+            String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
+            try {
+                List<String> arrayList = new ArrayList<>(DnsFactory.getTxtRecords(domain));
+                if (arrayList.isEmpty()) return null;
+                Collections.sort(arrayList, (o1, o2) -> {
+                    int l1 = o1.length();
+                    int l2 = o2.length();
+                    if (l1 > l2) {
+                        return -1;
+                    } else if (l1 < l2) {
+                        return 1;
+                    }
+                    return 0;
+                });
+                StringBuilder builder = new StringBuilder();
+                for (int a = 0; a < arrayList.size(); a++) {
+                    builder.append(arrayList.get(a).replace("\"", ""));
+                }
+                byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
+                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
+                buffer.writeBytes(bytes);
+                return buffer;
+            } catch (Throwable e) {
+                FileLog.e(e, false);
+            }
+            return null;
+        }
+
+        @Override
+        protected void onPostExecute(final NativeByteBuffer result) {
+            Utilities.stageQueue.postRunnable(() -> {
+                currentTask = null;
+                if (result != null) {
+                    native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
+                } else {
+                    FileLog.d("failed to get custom dns txt result");
+                    FileLog.d("start google task");
+                    GoogleDnsLoadTask task = new GoogleDnsLoadTask(currentAccount);
+                    task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
+                    currentTask = task;
+                }
+            });
         }
     }
 

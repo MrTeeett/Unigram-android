@@ -1,0 +1,12 @@
+import groovy.json.JsonSlurper
+
+// A fork needs a Firebase registration for its own application ID.
+def config = file('google-services.json')
+if (plugins.hasPlugin('com.android.application') && config.isFile()) {
+    def packages = new JsonSlurper().parse(config).client.collect {
+        it.client_info?.android_client_info?.package_name
+    }
+    if (packages.any { it == APP_PACKAGE || it?.startsWith(APP_PACKAGE + '.') }) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+}

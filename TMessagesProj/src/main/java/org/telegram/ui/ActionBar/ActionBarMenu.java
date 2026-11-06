@@ -122,6 +122,13 @@ public class ActionBarMenu extends LinearLayout {
     public ActionBarMenuItem addItemAt(int index, int id, int icon, CharSequence text, int backgroundColor, Drawable drawable, int width, CharSequence title, Theme.ResourcesProvider resourcesProvider) {
         ActionBarMenuItem menuItem = new ActionBarMenuItem(getContext(), this, backgroundColor, isActionMode ? parentActionBar.itemsActionModeColor : parentActionBar.itemsColor, text != null, resourcesProvider);
         menuItem.setTag(id);
+        if (isCenteredTitle) {
+            menuItem.setAlpha(0f);
+            menuItem.setVisibility(GONE);
+            menuItem.setClickable(false);
+            menuItem.setEnabled(false);
+        }
+
         if (text != null) {
             menuItem.textView.setText(text);
             LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(width != 0 ? width : ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -716,4 +723,14 @@ public class ActionBarMenu extends LinearLayout {
     public boolean onTouchEvent(MotionEvent event) {
         return super.onTouchEvent(event);
     }
+    private boolean isCenteredTitle;
+
+    public void setCenteredTitle(boolean centeredTitle) {
+        isCenteredTitle = centeredTitle;
+    }
+
+    public boolean isCenteredTitle() {
+        return isCenteredTitle;
+    }
+
 }

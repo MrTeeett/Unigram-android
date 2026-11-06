@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.annotation.SuppressLint;
@@ -108,7 +110,7 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
             if (checkingForLongPress && getParent() != null && currentPressCount == pressCount) {
                 checkingForLongPress = false;
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 } catch (Exception ignored) {}
                 if (pressedLinkIndex >= 0) {
                     delegate.onLinkPress(links.get(pressedLinkIndex).toString(), true);

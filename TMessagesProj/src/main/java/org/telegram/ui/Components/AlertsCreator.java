@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceTags;
 import static org.telegram.messenger.LocaleController.formatPluralString;
@@ -604,7 +606,7 @@ public class AlertsCreator {
             } else {
                 return showSimpleAlert(fragment, error.text);
             }
-        } else if (request instanceof TLRPC.TL_auth_resendCode) {
+        } else if (request instanceof TLRPC.TL_auth_sendCode || request instanceof TLRPC.TL_auth_resendCode) {
             if (error.text.contains("PHONE_NUMBER_INVALID")) {
                 return showSimpleAlert(fragment, LocaleController.getString(R.string.InvalidPhoneNumber));
             } else if (error.text.contains("PHONE_CODE_EMPTY") || error.text.contains("PHONE_CODE_INVALID")) {
@@ -969,7 +971,7 @@ public class AlertsCreator {
                     s.delete(maxLength, s.length());
                     AndroidUtilities.shakeView(editText);
                     try {
-                        editText.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                        if (!UnigramChatSettings.bool("DisableVibration")) editText.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     } catch (Exception ignore) {}
                     ignoreTextChange = false;
                 }
@@ -1787,7 +1789,7 @@ public class AlertsCreator {
     public static void showOpenUrlAlert(Context context, String url, boolean punycode, boolean tryTelegraph, boolean ask, boolean forceNotInternalForApps, long inlineReturn, Browser.Progress progress, @Nullable TLRPC.WebPage webPage, Theme.ResourcesProvider resourcesProvider) {
         if (!AndroidUtilities.isContextSafe(context)) return;
         final String scheme = url == null ? null : Uri.parse(url).getScheme();
-        if (Browser.isInternalUrl(url, null) || !ask || "mailto".equalsIgnoreCase(scheme)) {
+        if ((Browser.isInternalUrl(url, null) || !ask || "mailto".equalsIgnoreCase(scheme) || UnigramChatSettings.bool("SkipOpenLinkConfirm")) && !UnigramChatSettings.bool("ConfirmAllLinks")) {
             Browser.openUrl(context, Uri.parse(url), inlineReturn == 0, tryTelegraph, forceNotInternalForApps && checkInternalBotApp(url), progress, null, false, true, false);
             return;
         }
@@ -3184,7 +3186,7 @@ public class AlertsCreator {
         final boolean[] deleteForAll = new boolean[]{false};
 
         if (chat != null && canDeleteHistory && ChatObject.isPublic(chat)) {
-            deleteForAll[0] = true;
+            deleteForAll[0] = UnigramChatSettings.bool("DeleteChatForBothSides");
         }
         if ((user != null && user.id != selfUserId && user.id != UserObject.VERIFY && !ChatObject.isMonoForum(chat)) || (chat != null && canDeleteHistory && !ChatObject.isPublic(chat) && !ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isMonoForum(chat))) {
             cell[0] = new CheckBoxCell(context, 1, resourcesProvider);

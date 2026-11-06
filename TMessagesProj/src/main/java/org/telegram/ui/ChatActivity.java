@@ -140,6 +140,9 @@ import androidx.viewpager.widget.ViewPager;
 
 import com.google.zxing.common.detector.MathUtils;
 
+import org.unigram.android.translation.UnigramTranslationBridge;
+import org.unigram.android.settings.UnigramChatSettings;
+import org.unigram.android.settings.UnigramChatTitle;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
@@ -724,6 +727,7 @@ public class ChatActivity extends BaseFragment implements
 
     public String quickReplyShortcut;
     private int chatMode;
+    private final Runnable unigramHistoryChanged = this::unigramPruneDeletedMessages;
     private int scheduledMessagesCount = -1;
     public boolean isSubscriberSuggestions;
 
@@ -988,6 +992,7 @@ public class ChatActivity extends BaseFragment implements
     private int startFromVideoMessageId;
     private boolean needSelectFromMessageId;
     private int returnToMessageId;
+    private final java.util.ArrayDeque<int[]> returnToMessageHistory = new java.util.ArrayDeque<>();
     private int returnToLoadIndex;
     private int createUnreadMessageAfterId;
     private boolean createUnreadMessageAfterIdLoading;
@@ -1963,29 +1968,30 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public boolean hasDoubleTap(View view, int position) {
             if (isQuickRepliesOrWelcomeMessagesMode()) return false;
-            // A double tap over a widget is the widget's (dblclick, docs/sdk-v1.md §5.5): the reaction is outside it.
+            // Leave taps inside widgets to the widget engine.
             if (view instanceof ChatMessageCell && ((ChatMessageCell) view).isWidgetPress()) return false;
+            MessageObject message;
+            if (view instanceof ChatMessageCell) {
+                message = ((ChatMessageCell) view).getPrimaryMessageObject();
+            } else if (view instanceof ChatActionCell) {
+                message = ((ChatActionCell) view).getMessageObject();
+            } else {
+                return false;
+            }
+            if (message == null || message.isDateObject || message.isSending() || message.isEditing()
+                    || actionBar.isActionModeShowed() || isSecretChat() || isInScheduleMode() || message.isSponsored()) {
+                return false;
+            }
+            int action = UnigramChatSettings.integerForDisplay(message.isOutOwner() ? "DoubleTapActionOut" : "DoubleTapAction");
+            if (action != 1) return action != 0 && view instanceof ChatMessageCell;
+            if (!message.canSetReaction()) return false;
             String reactionStringSetting = getMediaDataController().getDoubleTapReaction();
             TLRPC.TL_availableReaction reaction = getMediaDataController().getReactionsMap().get(reactionStringSetting);
             if (reaction == null && (reactionStringSetting == null || !reactionStringSetting.startsWith("animated_"))) {
                 return false;
             }
-            boolean available = dialog_id >= 0;
-            if (!available && chatInfo != null) {
-                available = ChatObject.reactionIsAvailable(chatInfo, reaction == null ? reactionStringSetting : reaction.reaction);
-            }
-            if (!available) {
-                return false;
-            }
-            MessageObject messageObject;
-            if (view instanceof ChatMessageCell) {
-                messageObject = ((ChatMessageCell) view).getPrimaryMessageObject();
-            } else if (view instanceof ChatActionCell) {
-                messageObject = ((ChatActionCell) view).getMessageObject();
-            } else {
-                return false;
-            }
-            return messageObject != null && !messageObject.isDateObject && !messageObject.isSending() && messageObject.canSetReaction() && !messageObject.isEditing() && !actionBar.isActionModeShowed() && !isSecretChat() && !isInScheduleMode() && !messageObject.isSponsored();
+            return dialog_id >= 0 || (chatInfo != null && ChatObject.reactionIsAvailable(chatInfo,
+                    reaction == null ? reactionStringSetting : reaction.reaction));
         }
 
         @Override
@@ -2002,6 +2008,35 @@ public class ChatActivity extends BaseFragment implements
                     return;
                 }
             } else {
+                return;
+            }
+            int action = UnigramChatSettings.integer(messageObject.isOutOwner() ? "DoubleTapActionOut" : "DoubleTapAction");
+            if (action == 0) return;
+            if (action != 1) {
+                selectedObject = messageObject;
+                selectedObjectGroup = UnigramChatSettings.bool("GroupedMessageMenu") ? getValidGroupedMessage(messageObject) : null;
+                if (action == 2) {
+                    createMenu(view, true, false, x, y, true, false, false, true);
+                } else if (action == 3 || action == 9) {
+                    java.util.ArrayList<MessageObject> messages = new java.util.ArrayList<>();
+                    messages.add(messageObject);
+                    org.unigram.android.translation.donor.parts.MessageTransKt.translateMessages(ChatActivity.this,
+                            messages, action == 9
+                            ? org.unigram.android.translation.donor.translate.Translator.providerLLMTranslator : 0);
+                } else {
+                    int option = action == 4 ? OPTION_REPLY : action == 8 ? OPTION_EDIT : action == 10 ? OPTION_DELETE : -1;
+                    ArrayList<Integer> icons = new ArrayList<>();
+                    ArrayList<CharSequence> titles = new ArrayList<>();
+                    ArrayList<Integer> allowed = new ArrayList<>();
+                    fillMessageMenu(messageObject, icons, titles, allowed);
+                    if (option != -1 && allowed.contains(option)) processSelectedOption(option);
+                    if (action >= 5 && action <= 7 && !isPeerNoForwards() && !messageObject.messageOwner.noforwards
+                            && messageObject.type != MessageObject.TYPE_PAID_MEDIA && (action == 5 || canSendMessage())) {
+                        org.unigram.android.settings.UnigramChatMenu.handle(ChatActivity.this, messageObject, action == 5
+                                ? org.unigram.android.settings.UnigramChatMenu.SAVE : action == 6
+                                ? org.unigram.android.settings.UnigramChatMenu.REPEAT : org.unigram.android.settings.UnigramChatMenu.REPEAT_COPY);
+                    }
+                }
                 return;
             }
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
@@ -2365,6 +2400,12 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public boolean isVideoRecordingPaused() {
             return instantCameraView != null && instantCameraView.isPaused();
+        }
+
+        @Override
+        public void setVideoRecordingCameraFront(boolean front) {
+            checkInstantCameraView();
+            if (instantCameraView != null) instantCameraView.setNextCameraFront(front);
         }
 
         @Override
@@ -2770,7 +2811,7 @@ public class ChatActivity extends BaseFragment implements
             hasQuickReplies = false;
             if (currentUser != null && chatMode == 0 && !currentUser.bot) {
                 QuickRepliesController.getInstance(currentAccount).load();
-//                hasQuickReplies = QuickRepliesController.getInstance(currentAccount).hasReplies();
+                hasQuickReplies = UnigramChatSettings.boolForDisplay("ShowQuickReplyInBotCommands") && QuickRepliesController.getInstance(currentAccount).hasReplies();
             }
         } else if (encId != 0) {
             currentEncryptedChat = getMessagesController().getEncryptedChat(encId);
@@ -2980,6 +3021,10 @@ public class ChatActivity extends BaseFragment implements
         }
 
         super.onFragmentCreate();
+
+        if (chatMode == MODE_DEFAULT && currentEncryptedChat == null) {
+            org.unigram.android.history.UnigramMessageHistory.addListener(currentAccount, unigramHistoryChanged);
+        }
 
         if (chatMode == MODE_PINNED) {
             ArrayList<MessageObject> messageObjects = new ArrayList<>();
@@ -3338,6 +3383,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        org.unigram.android.history.UnigramMessageHistory.removeListener(currentAccount, unigramHistoryChanged);
         super.onFragmentDestroy();
         if (messageMetricsView != null) {
             messageMetricsView.finish();
@@ -3718,6 +3764,13 @@ public class ChatActivity extends BaseFragment implements
                 if (id != chat_menu_options && id != chat_menu_topics_panel && id != -1 && topicsPanel != null && topicsPanel.isOpen()) {
                     topicsPanel.close();
                 }
+                if (org.unigram.android.settings.UnigramChatHeader.handle(ChatActivity.this, id, () -> {
+                    if (avatarContainer != null) {
+                        avatarContainer.setTitle("");
+                        avatarContainer.getAvatarImageView().setVisibility(View.GONE);
+                    }
+                    headerItem.hideSubItem(org.unigram.android.settings.UnigramChatHeader.HIDE_TITLE);
+                })) return;
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();
@@ -3746,6 +3799,8 @@ public class ChatActivity extends BaseFragment implements
                         getMessagesController().getTopicsController().toggleViewForumAsMessages(-dialog_id, false);
                         TopicsFragment.prepareToSwitchAnimation(ChatActivity.this);
                     }
+                } else if (id == R.id.unigram_translate_selected) {
+                    org.unigram.android.translation.donor.parts.MessageTransKt.translateMessages(ChatActivity.this);
                 } else if (id == copy) {
                     SpannableStringBuilder str = new SpannableStringBuilder();
                     long previousUid = 0;
@@ -3991,10 +4046,15 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
-                    getMessagesController().getTranslateController().setHideTranslateDialog(getDialogId(), false, true);
-                    if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
-                        updateTopPanel(true);
-                    }
+                    UnigramTranslationBridge.requestAutomaticDialogToggle(
+                            getContext(), currentAccount, getDialogId(), true, () -> {
+                                getMessagesController().getTranslateController()
+                                        .setHideTranslateDialog(getDialogId(), false, true);
+                                if (!getMessagesController().getTranslateController()
+                                        .toggleTranslatingDialog(getDialogId(), true)) {
+                                    updateTopPanel(true);
+                                }
+                            });
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -4113,9 +4173,19 @@ public class ChatActivity extends BaseFragment implements
         if (avatarContainer != null) {
             avatarContainer.onDestroy();
         }
-        avatarContainer = new ChatAvatarContainer(context, this, currentEncryptedChat != null, themeDelegate) {
+        avatarContainer = new org.unigram.android.settings.UnigramChatAvatarContainer(context, this, currentEncryptedChat != null, themeDelegate) {
             @Override
             protected boolean onAvatarClick() {
+                if (isTitleCentered()) {
+                    if (headerItem != null) {
+                        if (attachItem != null && chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat))) {
+                            attachItem.createView().performClick();
+                            return true;
+                        }
+                        headerItem.performClick();
+                        return true;
+                    }
+                }
                 if (currentUser != null && currentUser.linked_community_id != 0) {
                     showDialog(new CommunitySheet(ChatActivity.this, currentUser.linked_community_id));
                     return true;
@@ -4236,7 +4306,7 @@ public class ChatActivity extends BaseFragment implements
             searchItemVisible = false;
         }
 
-        if (chatMode == 0 && (threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser) && !isReport()) {
+        if (chatMode == 0 && (threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser) && !isReport() && !isTitleCentered()) {
             TLRPC.UserFull userFull = null;
             if (currentUser != null) {
                 audioCallIconItem = menu.lazilyAddItem(call, R.drawable.call, themeDelegate);
@@ -4261,7 +4331,7 @@ public class ChatActivity extends BaseFragment implements
         */
 
 
-        otherIcon = new ComposeDrawable(
+        otherIcon = UnigramChatTitle.composeDrawable(this,
             context.getResources().getDrawable(R.drawable.ic_ab_other).mutate(),
             context.getResources().getDrawable(R.drawable.mini_attach).mutate()
         );
@@ -4281,6 +4351,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
                 @Override
                 public void onShowSubMenu() {
+                    org.unigram.android.settings.UnigramChatHeader.update(ChatActivity.this, headerItem);
                     updateScrimSourceBitmap();
                 }
 
@@ -4398,7 +4469,8 @@ public class ChatActivity extends BaseFragment implements
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
             }
-            if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
+            org.unigram.android.settings.UnigramChatHeader.fill(this, headerItem);
+            if (UnigramChatSettings.bool("ChatMenuItemBoostGroup") && ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
                 headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
             }
@@ -4535,6 +4607,7 @@ public class ChatActivity extends BaseFragment implements
             chatListThanosEffect = null;
         }
         removingFromParent = false;
+        UnigramChatTitle.bind(this, menu, avatarContainer, headerItem, attachItem);
         fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);
 
         viewPositionWatcher = new ViewPositionWatcher(contentView);
@@ -5056,7 +5129,7 @@ public class ChatActivity extends BaseFragment implements
                             chatMode != 0 && chatMode != MODE_QUICK_REPLIES && chatMode != MODE_SUGGESTIONS && (chatMode != MODE_SAVED || threadMessageId != getUserConfig().getClientUserId()) ||
                             threadMessageObjects != null && threadMessageObjects.contains(message) ||
                             getMessageType(message) == 1 && (message.getDialogId() == mergeDialogId || message.needDrawBluredPreview()) ||
-                            currentEncryptedChat == null && message.getId() < 0 ||
+                            message.unigramDeleted || currentEncryptedChat == null && message.getId() < 0 ||
                             currentChat != null && ChatObject.isForum(currentChat) && !allowReplyOnOpenTopic ||
                             hasTextSelection() ||
                             message.isEphemeral() && message.isOut()
@@ -6726,7 +6799,8 @@ public class ChatActivity extends BaseFragment implements
                 if (!foundTopView) {
                     scrolled = super.scrollVerticallyBy(dy, recycler, state);
                 }
-                final boolean allowPullingDownScroll = !isInPollAddOptionMode() && !hasSelectedMessages();
+                final boolean allowPullingDownScroll = !UnigramChatSettings.boolForDisplay(isTopic ? "disableSwipeToNextTopic" : "disableSwipeToNextChannel")
+                        && !isInPollAddOptionMode() && !hasSelectedMessages();
                 if (allowPullingDownScroll && dy > 0 && scrolled == 0 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup || isTopic && !UserObject.isBotForum(currentUser)) && chatMode != MODE_SAVED && chatMode != MODE_WELCOME_MESSAGES && chatMode != MODE_SCHEDULED && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect() && !isReport()) {
                     if (pullingDownOffset == 0 && pullingDownDrawable != null) {
                         if (nextChannels != null && !nextChannels.isEmpty()) {
@@ -6828,6 +6902,9 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING && UnigramChatSettings.boolForDisplay("HideKeyboardOnChatScroll") && chatActivityEnterView != null) {
+                    AndroidUtilities.hideKeyboard(chatActivityEnterView.getEditField());
+                }
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     if (pollHintCell != null) {
                         showPollHintForCell(pollHintCell, -1, pollHintX, pollHintY);
@@ -8134,6 +8211,7 @@ public class ChatActivity extends BaseFragment implements
         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
         actionsButtonsLayout.setForwardButtonOnClickListener(v -> openForward(false));
         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
+            if (unigramPerformLeftAction()) return;
             MessageObject messageObject = null;
             for (int a = 1; a >= 0; a--) {
                 if (messageObject == null && selectedMessagesIds[a].size() != 0) {
@@ -9905,13 +9983,26 @@ public class ChatActivity extends BaseFragment implements
         translateButton = new TranslateButton(getContext(), this, themeDelegate) {
             @Override
             protected void onButtonClick() {
-                if (getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation) {
-                    getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId());
+                final boolean unigramCloudAvailable = UnigramTranslationBridge
+                        .hasAvailableCloudAutomaticProvider(getContext());
+                if (unigramCloudAvailable || getUserConfig().isPremium()
+                        || currentChat != null && currentChat.autotranslation) {
+                    final boolean enable = !getMessagesController().getTranslateController()
+                            .isTranslatingDialog(getDialogId());
+                    UnigramTranslationBridge.requestAutomaticDialogToggle(
+                            getContext(), currentAccount, getDialogId(), enable, () -> {
+                                getMessagesController().getTranslateController()
+                                        .toggleTranslatingDialog(getDialogId(), enable);
+                                updateTopPanel(true);
+                            });
                 } else {
                     MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), 14).commit();
                     showDialog(new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_TRANSLATIONS, false));
                 }
-                updateTopPanel(true);
+                if (!(unigramCloudAvailable || getUserConfig().isPremium()
+                        || currentChat != null && currentChat.autotranslation)) {
+                    updateTopPanel(true);
+                }
             }
 
             @Override
@@ -10806,6 +10897,10 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.getDrawable().setOverrideFullWidth(dp(300));
         actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 85, 0, 5, 0));
         actionMode.setOnLayoutListener(actionBar::invalidate);
+        if (org.unigram.android.translation.donor.NekoConfig.showTranslate.Bool()) {
+            actionModeViews.add(actionMode.addItemWithWidth(R.id.unigram_translate_selected,
+                    R.drawable.msg_translate, dp(48), LocaleController.getString(R.string.TranslateMessage)));
+        }
 
         if (currentEncryptedChat == null) {
             final boolean isSavedMessages = getDialogId() == getUserConfig().getClientUserId() && (chatMode == 0 || chatMode == MODE_SAVED);
@@ -11135,6 +11230,9 @@ public class ChatActivity extends BaseFragment implements
         };
         if (createUnreadMessageAfterId != 0) {
             scrollToMessageId(createUnreadMessageAfterId, 0, false, returnToLoadIndex, true, 0, null, inCaseLoading);
+        } else if (UnigramChatSettings.bool("rememberAllBackMessages") && !returnToMessageHistory.isEmpty()) {
+            int[] previous = returnToMessageHistory.removeLast();
+            scrollToMessageId(previous[0], 0, true, previous[1], true, 0, null, inCaseLoading);
         } else if (returnToMessageId > 0) {
             scrollToMessageId(returnToMessageId, 0, true, returnToLoadIndex, true, 0, null, inCaseLoading);
         } else {
@@ -12750,7 +12848,53 @@ public class ChatActivity extends BaseFragment implements
         updateSelectedMessageReactions();
     }
 
-    private void openForward(boolean fromActionBar) {
+    private int unigramLeftAction() {
+        int action = UnigramChatSettings.integer("LeftBottomButtonAction");
+        if (action != 1 && (isPeerNoForwards() || hasSelectedNoforwardsMessage() || cantForwardMessagesCount != 0)) return 1;
+        if (action == 4 && (selectedMessagesIds[0].size() < 2 || selectedMessagesIds[1].size() != 0)) return 1;
+        return action;
+    }
+
+    private boolean unigramPerformLeftAction() {
+        int action = unigramLeftAction();
+        if (action == 1) return false;
+        ArrayList<MessageObject> selected = new ArrayList<>();
+        for (int i = 1; i >= 0; i--) {
+            for (int j = 0; j < selectedMessagesIds[i].size(); j++) selected.add(selectedMessagesIds[i].valueAt(j));
+        }
+        selected.sort(java.util.Comparator.comparingInt(MessageObject::getId));
+        if (selected.isEmpty()) return true;
+        if (action == 0 || action == 5) { openForward(false, true, action == 5); return true; }
+        if (action == 4) {
+            int first = Integer.MAX_VALUE, last = -1;
+            for (MessageObject message : selected) {
+                int index = messages.indexOf(message);
+                if (index >= 0) { first = Math.min(first, index); last = Math.max(last, index); }
+            }
+            for (int index = first; index <= last && selectedMessagesIds[0].size() < 100; index++) {
+                MessageObject message = messages.get(index);
+                if (message.getId() > 0 && message.getDialogId() == dialog_id && !(message.messageOwner instanceof TLRPC.TL_messageService)
+                        && selectedMessagesIds[0].get(message.getId()) == null) addToSelectedMessages(message, false);
+            }
+            updateActionModeTitle();
+            updateVisibleRows();
+            return true;
+        }
+        if (action == 2) {
+            int result = getSendMessagesHelper().sendMessage(selected, getUserConfig().getClientUserId(), false, false, true, 0, 0);
+            AlertsCreator.showSendMediaAlert(result, this, null);
+        } else if (action == 3) {
+            showDialog(new ShareAlert(getContext(), this, selected, null, null, ChatObject.isChannel(currentChat), null, null, false, false, false, null, themeDelegate));
+        }
+        for (int i = 0; i < 2; i++) { selectedMessagesIds[i].clear(); selectedMessagesCanCopyIds[i].clear(); selectedMessagesCanStarIds[i].clear(); }
+        hideActionMode();
+        updateVisibleRows();
+        return true;
+    }
+
+    private void openForward(boolean fromActionBar) { openForward(fromActionBar, false, false); }
+
+    private void openForward(boolean fromActionBar, boolean hideAuthor, boolean hideCaption) {
         if (isPeerNoForwards() || hasSelectedNoforwardsMessage()) {
             // We should update text if user changed locale without re-opening chat activity
             String str;
@@ -12823,7 +12967,7 @@ public class ChatActivity extends BaseFragment implements
         args.putBoolean("hasInvoice", hasInvoice);
         args.putBoolean("canSelectTopics", true);
         DialogsActivity fragment = new DialogsActivity(args);
-        fragment.setDelegate(ChatActivity.this);
+        fragment.setDelegate((f, dids, message, param, notify, date, repeat, topics) -> didSelectDialogs(f, dids, message, param, notify, date, repeat, topics, hideAuthor, hideCaption));
         presentFragment(fragment);
     }
 
@@ -14691,6 +14835,16 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    public void unigramSetLinkPreview(boolean enabled) {
+        if (chatActivityEnterView == null) return;
+        if (linkSearchRequestId != 0) { getConnectionsManager().cancelRequest(linkSearchRequestId, true); linkSearchRequestId = 0; }
+        foundWebPage = null;
+        if (messagePreviewParams != null) messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
+        chatActivityEnterView.setWebPage(null, enabled);
+        fallbackFieldPanel();
+        if (enabled) searchLinks(chatActivityEnterView.getFieldText(), true);
+    }
+
     public void searchLinks(final CharSequence charSequence, final boolean force) {
         if (currentEncryptedChat != null && getMessagesController().secretWebpagePreview == 0 || editingMessageObject != null && (!editingMessageObject.isWebpage() || editingMessageObject.messageOwner.media.webpage instanceof TLRPC.TL_webPagePending)) {
             return;
@@ -14831,6 +14985,9 @@ public class ChatActivity extends BaseFragment implements
                 req.message = (String) textToCheck;
             } else {
                 req.message = textToCheck.toString();
+            }
+            if (UnigramChatSettings.bool("FixLinkPreview")) {
+                req.message = req.message.replaceAll("(?i)(https?://)(?:www\\.)?(?:x\\.com|twitter\\.com)(?=/)", "$1fixupx.com");
             }
             if (foundWebPage != null && req.message.equals(foundWebPage.displayedText)) {
                 return;
@@ -15383,16 +15540,29 @@ public class ChatActivity extends BaseFragment implements
         showFieldPanel(show, null, null, null, webPage, true, 0, null, cancel, 0, true);
     }
 
+    public boolean unigramForwardBeforeComment(boolean notify, int scheduleDate, long payStars) {
+        if (!UnigramChatSettings.bool("SendCommentAfterForward") || messagePreviewParams == null
+                || messagePreviewParams.forwardMessages == null) return false;
+        ArrayList<MessageObject> messages = new ArrayList<>();
+        messagePreviewParams.forwardMessages.getSelectedMessages(messages);
+        if (messages.isEmpty()) return false;
+        forwardMessages(messages, messagePreviewParams.hideForwardSendersName, messagePreviewParams.hideCaption, notify, scheduleDate, payStars);
+        messagePreviewParams.updateForward(null, dialog_id);
+        return true;
+    }
+
     public void showFieldPanelForForward(boolean show, ArrayList<MessageObject> messageObjectsToForward) {
         showFieldPanel(show, null, null, messageObjectsToForward, null, true, 0, null, false, 0, true);
     }
 
     public void showFieldPanelForReply(MessageObject messageObjectToReply) {
+        if (messageObjectToReply != null && messageObjectToReply.unigramDeleted) return;
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, null, false, 0, true);
     }
 
     private Runnable onHideFieldPanelRunnable;
     public void showFieldPanelForReplyQuote(MessageObject messageObjectToReply, ReplyQuote quote) {
+        if (messageObjectToReply != null && messageObjectToReply.unigramDeleted) return;
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, quote, false, 0, true);
     }
 
@@ -17730,6 +17900,10 @@ public class ChatActivity extends BaseFragment implements
                 showFloatingTopicView(false);
             }
         }
+        if (UnigramChatSettings.bool("rememberAllBackMessages") && fromMessageId > 0) {
+            if (returnToMessageHistory.size() == 128) returnToMessageHistory.removeFirst();
+            returnToMessageHistory.addLast(new int[]{fromMessageId, loadIndex});
+        }
         returnToMessageId = fromMessageId;
         returnToLoadIndex = loadIndex;
         needSelectFromMessageId = select;
@@ -17819,7 +17993,7 @@ public class ChatActivity extends BaseFragment implements
         return !tmpViewRectF.intersect(position);
     }
 
-    public class ChatActivityFragmentView extends SizeNotifierFrameLayout {
+    public class ChatActivityFragmentView extends org.unigram.android.settings.UnigramHaptic.ChatLayout {
 
         @Override
         public int measureKeyboardHeight() {
@@ -19033,6 +19207,7 @@ public class ChatActivity extends BaseFragment implements
                 }*/ else {
                     showSearchAsIcon = false;
                 }
+                showSearchAsIcon = showSearchAsIcon && !isTitleCentered();
                 if (showSearchAsIcon || showAudioCallAsIcon || UserObject.isBotForumWithEditableTopics(currentUser)) {
                     if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
                         // a saved chat has no menu button, but may have the sidebar's button next to the search
@@ -19044,6 +19219,7 @@ public class ChatActivity extends BaseFragment implements
                         ((ViewGroup.MarginLayoutParams) avatarContainer.getLayoutParams()).rightMargin = AndroidUtilities.dp(52);
                     }
                 }
+                UnigramChatTitle.updateMargins(this.getChatActivity(), avatarContainer);
                 if (showSearchAsIcon) {
                     if (!actionBar.isSearchFieldVisible() && searchIconItem != null) {
                         searchIconItem.setVisibility(View.VISIBLE);
@@ -20087,6 +20263,12 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     }
+                    int leftAction = unigramLeftAction();
+                    if (leftAction != 1) newVisibility = selectedCount > 0 && chatMode == MODE_DEFAULT ? View.VISIBLE : View.GONE;
+                    int index = leftAction == 0 ? 5 : leftAction - 1;
+                    org.json.JSONArray labels = UnigramChatSettings.metadata("LeftBottomButtonAction").optJSONObject("choices").optJSONArray(UnigramChatSettings.russian() ? "ru" : "en");
+                    int[] icons = { R.drawable.input_reply, R.drawable.msg_saved, R.drawable.msg_shareout, R.drawable.msg_select, R.drawable.msg_forward, R.drawable.msg_forward };
+                    actionsButtonsLayout.setLeftButtonAppearance(labels.optString(index), icons[index]);
                     actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
                 }
 
@@ -20320,12 +20502,12 @@ public class ChatActivity extends BaseFragment implements
                 avatarContainer.setTitle(LocaleController.getString(R.string.SavedMessages));
             } else if (!MessagesController.isSupportUser(currentUser) && getContactsController().contactsDict.get(currentUser.id) == null && (getContactsController().contactsDict.size() != 0 || !getContactsController().isLoadingContacts())) {
                 if (!TextUtils.isEmpty(currentUser.phone)) {
-                    avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), currentUser.emoji_status, animated);
+                    avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatus(currentUser), animated);
                 } else {
-                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), currentUser.emoji_status, animated);
+                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatus(currentUser), animated);
                 }
             } else {
-                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
+                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? UserObject.getEmojiStatus(currentUser) : null, animated);
             }
         }
         setParentActivityTitle(avatarContainer.getTitleTextView().getText());
@@ -21339,6 +21521,26 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void didReceivedNotification_messagesDidLoad(int id, int account, final Object... args) {
+        if ((Integer) args[10] != classGuid) return;
+        if (chatMode == MODE_DEFAULT && (Integer) args[14] == MODE_DEFAULT && currentEncryptedChat == null) {
+            long dialog = (Long) args[0];
+            int index = dialog == dialog_id ? 0 : 1;
+            org.unigram.android.history.UnigramMessageHistory.mergePage(currentAccount, dialog, getTopicId(),
+                    (ArrayList<MessageObject>) args[2], (Integer) args[1], (Integer) args[8],
+                    maxMessageId[index], minMessageId[index], (Integer) args[12], (Boolean) args[9], page -> {
+                        if (isFinished || (Integer) args[10] != classGuid) return;
+                        Object[] merged = args.clone();
+                        merged[1] = page.count;
+                        merged[2] = page.messages;
+                        if (page.more) merged[9] = false;
+                        didReceivedNotification_messagesDidLoadInline(id, account, merged);
+                    });
+        } else {
+            didReceivedNotification_messagesDidLoadInline(id, account, args);
+        }
+    }
+
+    private void didReceivedNotification_messagesDidLoadInline(int id, int account, final Object... args) {
         int guid = (Integer) args[10];
         if (guid != classGuid) {
             return;
@@ -22743,6 +22945,18 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.updateInterfaces) {
             int updateMask = (Integer) args[0];
+            if ((updateMask & MessagesController.UPDATE_MASK_ALL) == MessagesController.UPDATE_MASK_ALL && org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.HIDE_SPONSORED)) {
+                botSponsoredMessage = null;
+                if (notPushedSponsoredMessages != null) notPushedSponsoredMessages.clear();
+                for (int i = messages.size() - 1; i >= 0; --i) {
+                    MessageObject message = messages.get(i);
+                    if (!message.isSponsored()) continue;
+                    messagesDict[0].remove(message.getId());
+                    removeMessageObject(message);
+                }
+                sponsoredMessagesAdded = false;
+                updateTopPanel(true);
+            }
             if ((updateMask & MessagesController.UPDATE_MASK_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_EMOJI_STATUS) != 0) {
                 if (currentChat != null) {
                     TLRPC.Chat chat = getMessagesController().getChat(currentChat.id);
@@ -23904,6 +24118,9 @@ public class ChatActivity extends BaseFragment implements
                     boolean isVoted = object.isVoted();
                     TLRPC.TL_messageMediaPoll media = (TLRPC.TL_messageMediaPoll) object.messageOwner.media;
                     if (poll != null) {
+                        if (object.messageOwner.translated) {
+                            org.unigram.android.translation.UnigramTranslationMessages.preservePoll(media, poll);
+                        }
                         media.poll = poll;
                         isQuiz = poll.quiz;
                     } else if (media.poll != null) {
@@ -24112,7 +24329,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (messages != null && !messages.contains(messageObject) && args.length > 1 && args[1] != null) {
                     for (int a = 0; a < messages.size(); ++a) {
-                        if (messages.get(a) != null && messages.get(a).messageOwner != null && (messages.get(a).messageOwner.voiceTranscriptionId == transcriptionId || messageObject != null && messageObject.getId() == messages.get(a).getId() && messageObject.getDialogId() == messages.get(a).getDialogId())) {
+                        if (messages.get(a) != null && messages.get(a).messageOwner != null && (transcriptionId != 0 && messages.get(a).messageOwner.voiceTranscriptionId == transcriptionId || messageObject != null && messageObject.getId() == messages.get(a).getId() && messageObject.getDialogId() == messages.get(a).getDialogId())) {
                             messageObject = messages.get(a);
                             break;
                         }
@@ -24783,7 +25000,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
+                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode && !isTitleCentered();
                     if (userInfo.phone_calls_available) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
@@ -25775,6 +25992,7 @@ public class ChatActivity extends BaseFragment implements
     private Pattern sponsoredUrlPattern;
     private MessageObject botSponsoredMessage;
     private void addSponsoredMessages(boolean animated) {
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.HIDE_SPONSORED)) return;
         if (sponsoredMessagesAdded || chatMode != 0 || !ChatObject.isChannel(currentChat) && !UserObject.isBot(currentUser) || !forwardEndReached[0] || getUserConfig().isPremium() && getMessagesController().isSponsoredDisabled() || isReport()) {
             return;
         }
@@ -27129,6 +27347,133 @@ public class ChatActivity extends BaseFragment implements
         processDeletedMessages(markAsDeletedMessages, channelId, sent, true);
     }
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent, boolean thanos) {
+        processDeletedMessages(markAsDeletedMessages, channelId, sent, thanos, true);
+    }
+
+    private void unigramPruneDeletedMessages() {
+        if (isFinished || chatMode != MODE_DEFAULT || currentEncryptedChat != null) return;
+        for (int index = 0; index < 2; index++) {
+            final int loadIndex = index;
+            final long dialog = index == 0 ? dialog_id : mergeDialogId;
+            if (dialog == 0) continue;
+            unigramRefreshDeletedRows(loadIndex, dialog);
+            org.unigram.android.history.UnigramMessageHistory.deletedIds(currentAccount, dialog, saved -> {
+                if (isFinished || saved == null) return;
+                ArrayList<Integer> removed = new ArrayList<>();
+                for (int i = 0; i < messagesDict[loadIndex].size(); i++) {
+                    MessageObject object = messagesDict[loadIndex].valueAt(i);
+                    if (object.unigramDeleted && !saved.contains(object.getId())) removed.add(object.getId());
+                }
+                if (!removed.isEmpty()) processDeletedMessages(removed,
+                        loadIndex == 0 && ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false, false);
+            });
+        }
+    }
+
+    private void unigramRefreshDeletedRows(int loadIndex, long dialog) {
+        ArrayList<MessageObject> loaded = new ArrayList<>();
+        for (int i = 0; i < messagesDict[loadIndex].size(); i++) {
+            MessageObject object = messagesDict[loadIndex].valueAt(i);
+            if (object.getId() > 0) loaded.add(object);
+        }
+        int upper = forwardEndReached[loadIndex] ? Integer.MAX_VALUE : minMessageId[loadIndex];
+        org.unigram.android.history.UnigramMessageHistory.mergePage(currentAccount, dialog, getTopicId(), loaded,
+                Math.max(200, loaded.size()), 0, upper, 0, 0, endReached[loadIndex], page -> {
+            if (isFinished) return;
+            boolean updated = false;
+            for (MessageObject saved : page.messages) {
+                if (!saved.unigramDeleted) continue;
+                MessageObject previous = messagesDict[loadIndex].get(saved.getId());
+                if (previous != null) {
+                    if (!previous.unigramDeleted) {
+                        unigramReplaceDeletedMessage(loadIndex, previous, saved);
+                        selectedMessagesIds[loadIndex].remove(saved.getId());
+                        selectedMessagesCanCopyIds[loadIndex].remove(saved.getId());
+                        updated = true;
+                    }
+                    continue;
+                }
+                int position = messages.size();
+                for (int i = 0; i < messages.size(); i++) {
+                    MessageObject current = messages.get(i);
+                    if (current.isDateObject) {
+                        if (saved.dateKey.equals(current.dateKey)) { position = i; break; }
+                        continue;
+                    }
+                    if (current.getId() != 0 && (current.messageOwner.date < saved.messageOwner.date
+                            || current.messageOwner.date == saved.messageOwner.date && current.getId() < saved.getId())) {
+                        position = i; break;
+                    }
+                }
+                ArrayList<MessageObject> day = messagesByDays.get(saved.dateKey);
+                if (day == null) {
+                    day = new ArrayList<>();
+                    messagesByDays.put(saved.dateKey, day);
+                    messagesByDaysSorted.put(saved.dateKeyInt, day);
+                    TLRPC.Message date = new TLRPC.TL_message();
+                    date.date = saved.messageOwner.date;
+                    date.message = LocaleController.formatDateChat(date.date);
+                    MessageObject header = new MessageObject(currentAccount, date, false, false);
+                    header.type = MessageObject.TYPE_DATE; header.contentType = 1; header.isDateObject = true;
+                    header.stableId = getStableIdForDateObject(saved.dateKeyInt);
+                    messages.add(position, header);
+                }
+                saved.stableId = lastStableId++;
+                saved.messageOwner.unread = false; saved.messageOwner.media_unread = false;
+                day.add(saved);
+                day.sort((a, b) -> {
+                    int order = Integer.compare(b.messageOwner.date, a.messageOwner.date);
+                    return order != 0 ? order : Integer.compare(b.getId(), a.getId());
+                });
+                messages.add(position, saved); messagesDict[loadIndex].put(saved.getId(), saved);
+                if (saved.hasValidGroupId()) {
+                    MessageObject.GroupedMessages group = groupedMessagesMap.get(saved.getGroupId());
+                    if (group == null) {
+                        group = new MessageObject.GroupedMessages(); group.groupId = saved.getGroupId();
+                        groupedMessagesMap.put(group.groupId, group);
+                    }
+                    group.messages.add(saved); group.calculate();
+                }
+                maxMessageId[loadIndex] = Math.min(maxMessageId[loadIndex], saved.getId());
+                minMessageId[loadIndex] = Math.max(minMessageId[loadIndex], saved.getId());
+                updated = true;
+            }
+            if (page.more) { endReached[loadIndex] = false; cacheEndReached[loadIndex] = false; }
+            if (updated && chatAdapter != null) chatAdapter.notifyDataSetChanged();
+        });
+    }
+
+    private void unigramReplaceDeletedMessage(int loadIndex, MessageObject previous, MessageObject saved) {
+        messagesDict[loadIndex].put(saved.getId(), saved);
+        int index = messages.indexOf(previous);
+        if (index >= 0) messages.set(index, saved);
+        ArrayList<MessageObject> day = messagesByDays.get(previous.dateKey);
+        if (day != null) {
+            index = day.indexOf(previous);
+            if (index >= 0) day.set(index, saved);
+        }
+        if (filteredMessagesDict != null && filteredMessagesDict.get(previous.getId()) != null) {
+            filteredMessagesDict.put(saved.getId(), saved);
+            if (chatAdapter != null) {
+                index = chatAdapter.filteredMessages.indexOf(previous);
+                if (index >= 0) chatAdapter.filteredMessages.set(index, saved);
+            }
+        }
+        if (filteredMessagesByDays != null) {
+            day = filteredMessagesByDays.get(previous.dateKeyInt);
+            if (day != null) {
+                index = day.indexOf(previous);
+                if (index >= 0) day.set(index, saved);
+            }
+        }
+        MessageObject.GroupedMessages group = groupedMessagesMap.get(previous.getGroupId());
+        if (group != null) {
+            index = group.messages.indexOf(previous);
+            if (index >= 0) { group.messages.set(index, saved); group.calculate(); }
+        }
+    }
+
+    private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent, boolean thanos, boolean retainArchive) {
         ArrayList<Integer> removedIndexes = new ArrayList<>();
         ArrayList<Integer> thanosMessagesIndexes = new ArrayList<>();
         final int currentTime = getConnectionsManager().getCurrentTime();
@@ -27151,6 +27496,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         boolean updated = false;
+        boolean unigramRetained = false;
         LongSparseArray<MessageObject.GroupedMessages> newGroups = null;
         LongSparseArray<Integer> newGroupsSizes = null;
         int size = markAsDeletedMessages.size();
@@ -27226,6 +27572,24 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (editingMessageObject == obj) {
                     hideFieldPanel(true);
+                }
+                final int unigramIndex = loadIndex;
+                MessageObject saved = retainArchive && chatMode == MODE_DEFAULT && currentEncryptedChat == null
+                        ? org.unigram.android.history.UnigramMessageHistory.retainVisible(currentAccount, obj, () -> {
+                            MessageObject copy = messagesDict[unigramIndex].get(mid);
+                            if (!isFinished && copy != null && copy.unigramDeleted) processDeletedMessages(
+                                    new ArrayList<>(java.util.Collections.singletonList(mid)), channelId, false, false, false);
+                        }) : null;
+                if (saved != null) {
+                    saved.deleted = false;
+                    saved.forceUpdate = true;
+                    unigramReplaceDeletedMessage(loadIndex, obj, saved);
+                    unigramRetained = true;
+                    if (selectedMessagesIds[loadIndex].indexOfKey(mid) >= 0) {
+                        updatedSelected = true;
+                        addToSelectedMessages(obj, false, updatedSelectedLast = (a == size - 1));
+                    }
+                    continue;
                 }
                 int index = chatAdapter != null && chatAdapter.isFiltered && filteredMessagesDict != null ? chatAdapter.filteredMessages.indexOf(filteredMessagesDict.get(mid)) : messages.indexOf(obj);
                 if (index != -1) {
@@ -27339,6 +27703,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
+        if (unigramRetained && chatAdapter != null) chatAdapter.notifyDataSetChanged();
         if (updatedReplies) {
             updateReplyMessageHeader(true);
         }
@@ -28523,6 +28888,10 @@ public class ChatActivity extends BaseFragment implements
 //            menu.add(R.id.menu_groupbolditalic, R.id.menu_translate, order++, "Translate");
 //        }
         menu.add(R.id.menu_groupbolditalic, R.id.menu_regular, order++, LocaleController.getString(R.string.Regular));
+        if (chat) menu.add(R.id.menu_groupbolditalic, R.id.menu_translate, order++, LocaleController.getString(R.string.TranslateMessage));
+        if (includeMono) menu.add(R.id.menu_groupbolditalic, org.unigram.android.settings.UnigramChatMenu.FORMAT_CODE, order++, org.unigram.android.settings.UnigramChatMenu.formattingTitle("code"));
+        if (includeLinks && encryptedChat == null) menu.add(R.id.menu_groupbolditalic, org.unigram.android.settings.UnigramChatMenu.FORMAT_MENTION, order++, org.unigram.android.settings.UnigramChatMenu.formattingTitle("mention"));
+        org.unigram.android.settings.UnigramChatMenu.formatMenu(menu);
     }
 
     private void updateScheduledInterface(boolean animated) {
@@ -28674,6 +29043,9 @@ public class ChatActivity extends BaseFragment implements
                     bottomOverlayChatText.setTextInfo(LocaleController.getString(R.string.ForumReplyToMessagesInTopic));
                     bottomOverlayChatText.setEnabled(false);
                 } else if (!isThreadChat()) {
+                    forceNoBottom = UnigramChatSettings.boolForDisplay("DisableChannelMuteButton") && chatMode == MODE_DEFAULT
+                            && ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isNotInChat(currentChat)
+                            && !ChatObject.canWriteToChat(currentChat) && !isReport();
                     if (!getMessagesController().isDialogMuted(dialog_id, getTopicId())) {
                         bottomOverlayChatText.setText(LocaleController.getString(R.string.ChannelMuteNoCaps), false);
                         bottomOverlayChatText.setEnabled(true);
@@ -29299,7 +29671,7 @@ public class ChatActivity extends BaseFragment implements
                         if (buttonTypeUrl != null) {
                             openClickableLink(null, buttonTypeUrl.url, true, null, buttonMessage, false);
                             try {
-                                buttonTextView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                                if (!UnigramChatSettings.bool("DisableVibration")) buttonTextView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                             } catch (Exception ignore) {}
                             return true;
                         }
@@ -30013,7 +30385,8 @@ public class ChatActivity extends BaseFragment implements
 
         boolean showRestartTopic = !isInPreviewMode() && forumTopic != null && forumTopic.closed && !forumTopic.hidden && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic);
         boolean showTranslate = (
-            getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation ?
+            UnigramTranslationBridge.hasAvailableCloudAutomaticProvider(getContext()) || getUserConfig().isPremium()
+                    || currentChat != null && currentChat.autotranslation ?
                 getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) && !getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId()) :
                 !getMessagesController().premiumFeaturesBlocked() && preferences.getInt("dialog_show_translate_count" + did, 5) <= 0
         ) || DEBUG_TOP_PANELS;
@@ -30659,6 +31032,11 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (chatMode == MODE_DEFAULT && currentEncryptedChat == null && dialog_id != 0) {
+            String unigramPeer = dialog_id > 0 ? "user:" + dialog_id
+                    : (ChatObject.isChannel(currentChat) ? "channel:" : "chat:") + (-dialog_id);
+            org.unigram.android.settings.UnigramServerSync.openHistoryChat(currentAccount, dialog_id, unigramPeer);
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -30874,6 +31252,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        org.unigram.android.settings.UnigramServerSync.closeHistoryChat(currentAccount, dialog_id);
         super.onPause();
         scrolling = false;
         if (scrimPopupWindow != null) {
@@ -31400,6 +31779,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public boolean maybePlayVisibleVideo() {
+        if (UnigramChatSettings.bool("DisablePreviewVideoSoundShortcut")) return false;
         if (chatListView == null) {
             return false;
         }
@@ -31648,6 +32028,10 @@ public class ChatActivity extends BaseFragment implements
 
     @SuppressLint("ClickableViewAccessibility")
     private boolean createMenu(View v, boolean single, boolean listView, float x, float y, boolean searchGroup, boolean longpress, boolean suggestEdit) {
+        return createMenu(v, single, listView, x, y, searchGroup, longpress, suggestEdit, false);
+    }
+
+    private boolean createMenu(View v, boolean single, boolean listView, float x, float y, boolean searchGroup, boolean longpress, boolean suggestEdit, boolean forceReactions) {
         if (actionBar.isActionModeShowed() || isReport()) {
             return false;
         }
@@ -31835,8 +32219,8 @@ public class ChatActivity extends BaseFragment implements
         if (message.isExpiredStory() || chatMode == MODE_SCHEDULED || threadMessageObjects != null && threadMessageObjects.contains(message) ||
                 message.isSponsored() || type == 1 && message.getDialogId() == mergeDialogId ||
                 message.messageOwner.action instanceof TLRPC.TL_messageActionSecureValuesSent ||
-                currentEncryptedChat == null && message.getId() < 0 ||
-                bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE && !(bottomOverlayChatWaitsReply && selectedObject != null && (MessageObject.getTopicId(currentAccount, selectedObject.messageOwner, ChatObject.isForum(currentChat)) != 0 || ChatObject.isMonoForum(currentChat) && canSendMessageToTopic(selectedObject) || selectedObject.wasJustSent))) {
+                message.unigramDeleted || currentEncryptedChat == null && message.getId() < 0 ||
+                bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE && !(bottomOverlayChatWaitsReply && selectedObject != null && (MessageObject.getTopicId(currentAccount, selectedObject.messageOwner, ChatObject.isForum(currentChat)) != 0 || selectedObject.wasJustSent))) {
             allowChatActions = false;
         }
 
@@ -31914,7 +32298,7 @@ public class ChatActivity extends BaseFragment implements
                 optionsView = autoDeletePopupWrapper.windowLayout;
             } else if (type >= 0 || type == -1 && single && (message.isSending() || message.isEditing()) && currentEncryptedChat == null) {
                 selectedObject = message;
-                selectedObjectGroup = groupedMessages;
+                selectedObjectGroup = UnigramChatSettings.bool("GroupedMessageMenu") ? groupedMessages : null;
                 fillMessageMenu(primaryMessage, icons, items, options);
             }
 
@@ -32843,169 +33227,7 @@ public class ChatActivity extends BaseFragment implements
                         processSelectedOption(options.get(i));
                     });
                     if (option == OPTION_TRANSLATE) {
-                        final boolean translateEnabled = getMessagesController().getTranslateController().isContextTranslateEnabled();
-                        String toLangDefault = LocaleController.getInstance().getCurrentLocale().getLanguage();
-                        String toLang = TranslateAlert2.getToLanguage();
-                        int[] messageIdToTranslate = new int[] { message.getId() };
-                        final CharSequence finalMessageText = message.getMessageTextToTranslate(groupedMessages, messageIdToTranslate);
-                        Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress = (link) -> {
-                            didPressMessageUrl(link, false, selectedObject, v instanceof ChatMessageCell ? (ChatMessageCell) v : null);
-                            return true;
-                        };
-                        TLRPC.InputPeer inputPeer = selectedObject != null && (selectedObject.isPoll() || selectedObject.isVoiceTranscriptionOpen() || selectedObject.isSponsored() || selectedObject.scheduled || chatMode == MODE_QUICK_REPLIES) ? null : getMessagesController().getInputPeer(dialog_id);
-//                        final boolean shouldTranslateByText = selectedObject != null && (selectedObject.isPoll() || selectedObject.isVoiceTranscriptionOpen() || selectedObject.isSponsored() || selectedObject.scheduled || chatMode == MODE_QUICK_REPLIES);
-                        final TL_iv.RichMessage richMessageToTranslate = selectedObject != null && selectedObject.type == MessageObject.TYPE_ARTICLE && selectedObject.messageOwner != null ? selectedObject.messageOwner.rich_message : null;
-                        if (richMessageToTranslate != null) {
-                            final String fromLang = selectedObject.messageOwner.originalLanguage;
-                            cell.setVisibility(View.VISIBLE);
-                            cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
-                                    return;
-                                }
-                                String toLangValue = fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang;
-                                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], fromLang, toLangValue, richMessageToTranslate, noforwardsOrPaidMedia, onLinkPress, () -> dimBehindView(false));
-                                alert.setDimBehind(false);
-                                closeMenu(false);
-
-                                int hintCount = MessagesController.getNotificationsSettings(currentAccount).getInt("dialog_show_translate_count" + getDialogId(), 5);
-                                if (hintCount > 0) {
-                                    hintCount--;
-                                    MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), hintCount).apply();
-                                    updateTopPanel(true);
-                                }
-                            });
-                        } else if (selectedObject != null && selectedObject.messageOwner != null && selectedObject.messageOwner.originalLanguage != null) {
-                            waitForLangDetection.set(false);
-                            String fromLang = selectedObject.messageOwner.originalLanguage;
-                            cell.setVisibility(
-                                fromLang != null && (!fromLang.equals(toLang) || !fromLang.equals(toLangDefault) || fromLang.equals(TranslateController.UNKNOWN_LANGUAGE)) && (
-                                    translateEnabled && !RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang) ||
-                                    (currentChat != null && (currentChat.has_link || ChatObject.isPublic(currentChat)) || selectedObject.messageOwner.fwd_from != null) && ("uk".equals(fromLang) || "ru".equals(fromLang))
-                                ) ? View.VISIBLE : View.GONE
-                            );
-                            cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
-                                    return;
-                                }
-
-                                String toLangValue = fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang;
-                                ArrayList<TLRPC.MessageEntity> entities = selectedObject != null && selectedObject.messageOwner != null ? selectedObject.messageOwner.entities : null;
-                                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], selectedObject.summarized, fromLang, toLangValue, finalMessageText, entities, noforwardsOrPaidMedia, onLinkPress, () -> dimBehindView(false));
-                                alert.setDimBehind(false);
-                                closeMenu(false);
-                                
-//                                final TranslateAlert3 alert =
-//                                    new TranslateAlert3(getContext(), resourceProvider)
-//                                        .setText(fromLang, finalMessageText)
-//                                        .setMessage(dialog_id, shouldTranslateByText ? 0 : messageIdToTranslate[0], selectedObject.summarized)
-//                                        .setToLanguage(fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang)
-//                                        .setNoforwards(noforwardsOrPaidMedia)
-//                                        .setOnLinkPress(onLinkPress);
-//                                alert.setOnDismissListener(() -> dimBehindView(false));
-//                                alert.setDimBehind(false);
-//                                alert.show();
-//                                closeMenu(false);
-
-                                int hintCount = MessagesController.getNotificationsSettings(currentAccount).getInt("dialog_show_translate_count" + getDialogId(), 5);
-                                if (hintCount > 0) {
-                                    hintCount--;
-                                    MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), hintCount).apply();
-                                    updateTopPanel(true);
-                                }
-                            });
-                        } else if (LanguageDetector.hasSupport()) {
-                            final String[] fromLang = {null};
-                            cell.setVisibility(View.GONE);
-                            waitForLangDetection.set(true);
-                            LanguageDetector.detectLanguage(
-                                finalMessageText.toString(),
-                                (String lang) -> {
-                                    fromLang[0] = lang;
-                                    if (fromLang[0] != null && (!fromLang[0].equals(toLang) || !fromLang[0].equals(toLangDefault) || fromLang[0].equals(TranslateController.UNKNOWN_LANGUAGE)) && (
-                                        translateEnabled && !RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang[0]) ||
-                                        (currentChat != null && (currentChat.has_link || ChatObject.isPublic(currentChat)) || selectedObject.messageOwner.fwd_from != null) && ("uk".equals(fromLang[0]) || "ru".equals(fromLang[0]))
-                                    )) {
-                                        cell.setVisibility(View.VISIBLE);
-                                    }
-                                    waitForLangDetection.set(false);
-                                    if (onLangDetectionDone.get() != null) {
-                                        onLangDetectionDone.get().run();
-                                        onLangDetectionDone.set(null);
-                                    }
-                                },
-                                (Exception e) -> {
-                                    FileLog.e("mlkit: failed to detect language in message");
-                                    waitForLangDetection.set(false);
-                                    if (onLangDetectionDone.get() != null) {
-                                        onLangDetectionDone.get().run();
-                                        onLangDetectionDone.set(null);
-                                    }
-                                }
-                            );
-                            cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
-                                    return;
-                                }
-                                String toLangValue = fromLang[0] != null && fromLang[0].equals(toLang) ? toLangDefault : toLang;
-                                ArrayList<TLRPC.MessageEntity> entities = selectedObject != null && selectedObject.messageOwner != null ? selectedObject.messageOwner.entities : null;
-                                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], selectedObject.summarized, fromLang[0], toLangValue, finalMessageText, entities, noforwardsOrPaidMedia, onLinkPress, () -> dimBehindView(false));
-                                alert.setDimBehind(false);
-                                closeMenu(false);
-
-//                                final TranslateAlert3 alert =
-//                                    new TranslateAlert3(getContext(), resourceProvider)
-//                                        .setText(fromLang[0], finalMessageText)
-//                                        .setMessage(dialog_id, shouldTranslateByText ? 0 : messageIdToTranslate[0], selectedObject.summarized)
-//                                        .setToLanguage(fromLang[0] != null && fromLang[0].equals(toLang) ? toLangDefault : toLang)
-//                                        .setNoforwards(noforwardsOrPaidMedia)
-//                                        .setOnLinkPress(onLinkPress);
-//                                alert.setOnDismissListener(() -> dimBehindView(false));
-//                                alert.setDimBehind(false);
-//                                alert.show();
-//                                closeMenu(false);
-
-                                int hintCount = MessagesController.getNotificationsSettings(currentAccount).getInt("dialog_show_translate_count" + getDialogId(), 5);
-                                if (hintCount > 0) {
-                                    hintCount--;
-                                    MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), hintCount).apply();
-                                    updateTopPanel(true);
-                                }
-                            });
-                            cell.postDelayed(() -> {
-                                if (onLangDetectionDone.get() != null) {
-                                    onLangDetectionDone.getAndSet(null).run();
-                                }
-                            }, 250);
-                        } else if (translateEnabled) {
-                            cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
-                                    return;
-                                }
-
-                                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], selectedObject.summarized, "und", toLang, finalMessageText, null, noforwardsOrPaidMedia, onLinkPress, () -> dimBehindView(false));
-                                alert.setDimBehind(false);
-                                closeMenu(false);
-
-//                                final TranslateAlert3 alert = new TranslateAlert3(getContext(), getResourceProvider())
-//                                    .setMessage(dialog_id, shouldTranslateByText ? 0 : messageIdToTranslate[0], selectedObject.summarized)
-//                                    .setText(finalMessageText)
-//                                    .setNoforwards(noforwardsOrPaidMedia)
-//                                    .setOnLinkPress(onLinkPress);
-//                                alert.setOnDismissListener(() ->  dimBehindView(false));
-//                                alert.setDimBehind(false);
-//                                alert.show();
-//                                closeMenu(false);
-
-                                int hintCount = MessagesController.getNotificationsSettings(currentAccount).getInt("dialog_show_translate_count" + getDialogId(), 5);
-                                if (hintCount > 0) {
-                                    hintCount--;
-                                    MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), hintCount).apply();
-                                    updateTopPanel(true);
-                                }
-                            });
-                        } else {
-                            cell.setVisibility(View.GONE);
-                        }
+                        org.unigram.android.translation.UnigramTranslationMenu.bind(this, cell, getUnigramTranslationMessages(), () -> closeMenu(false));
                     }
                 }
                 if (selectedObject != null && selectedObject.messageOwner != null && selectedObject.messageOwner.video_processing_pending) {
@@ -33089,7 +33311,7 @@ public class ChatActivity extends BaseFragment implements
             ReactionsContainerLayout reactionsLayout = null;
             if (optionsView != null) {
                 scrimPopupContainerLayout.addView(optionsView);
-            } else {
+            } else if ((forceReactions || UnigramChatSettings.bool("Reactions")) && !UnigramChatSettings.bool("HideReactions")) {
                 final boolean tags = getUserConfig().getClientUserId() == getDialogId();
                 reactionsLayout = new ReactionsContainerLayout(tags ? ReactionsContainerLayout.TYPE_TAGS : ReactionsContainerLayout.TYPE_DEFAULT, ChatActivity.this, contentView.getContext(), currentAccount, getResourceProvider());
                 reactionsLayout.setBackgroundFactory(scrimBlur3Factory, BlurredBackgroundProviderImpl.messageMenuReactionsBackground(resourceProvider));
@@ -34284,11 +34506,29 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
         }
-        MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
+        MediaController.saveFile(messageObject, path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
     }
 
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
+            return;
+        }
+        if (option == org.unigram.android.settings.UnigramChatMenu.REPLY_PRIVATE) {
+            MessageObject message = selectedObject;
+            if (message == null || message.getFromChatId() <= 0 || isPeerNoForwards() || message.messageOwner.noforwards) return;
+            Bundle args = new Bundle();
+            args.putLong("user_id", message.getFromChatId());
+            if (!getMessagesController().checkCanOpenChat(args, this)) return;
+            ChatActivity chat = new ChatActivity(args);
+            presentFragment(chat);
+            chat.replyingQuoteGroup = getValidGroupedMessage(message);
+            chat.replyingTopMessage = message;
+            chat.showFieldPanelForReplyQuote(message, null);
+            closeMenu();
+            return;
+        }
+        if (org.unigram.android.settings.UnigramChatMenu.handle(this, selectedObject, option)) {
+            closeMenu();
             return;
         }
         boolean preserveDim = false;
@@ -34329,7 +34569,8 @@ public class ChatActivity extends BaseFragment implements
                 createDeleteMessagesAlert(selectedObject, selectedObjectGroup, true);
                 break;
             }
-            case OPTION_FORWARD: {
+            case OPTION_FORWARD:
+            case org.unigram.android.settings.UnigramChatMenu.FORWARD_NO_AUTHOR: {
                 if (getMessagesController().isFrozen()) {
                     AccountFrozenAlert.show(currentAccount);
                     selectedObject = null;
@@ -34350,7 +34591,9 @@ public class ChatActivity extends BaseFragment implements
                 args.putBoolean("hasInvoice", forwardingMessage.isInvoice());
                 args.putBoolean("canSelectTopics", true);
                 DialogsActivity fragment = new DialogsActivity(args);
-                fragment.setDelegate(this);
+                final boolean hideAuthor = option == org.unigram.android.settings.UnigramChatMenu.FORWARD_NO_AUTHOR;
+                fragment.setDelegate((f, dids, message, param, notify, date, repeat, topics) ->
+                        didSelectDialogs(f, dids, message, param, notify, date, repeat, topics, hideAuthor, false));
                 presentFragment(fragment);
                 break;
             }
@@ -34586,7 +34829,7 @@ public class ChatActivity extends BaseFragment implements
                         break;
                     }
                 }
-                MediaController.saveFile(path, getParentActivity(), 0, null, null);
+                MediaController.saveFile(selectedObject, path, getParentActivity(), 0, null, null);
                 BulletinFactory.createSaveToGalleryBulletin(this, selectedObject.isVideo() && !selectedObject.isLivePhoto(), selectedObject.isLivePhoto(), themeDelegate).show();
                 break;
             }
@@ -34732,7 +34975,7 @@ public class ChatActivity extends BaseFragment implements
                             path = f.getPath();
                         }
                     }
-                    MediaController.saveFile(path, getParentActivity(), 2, fileName, selectedObject.getDocument() != null ? selectedObject.getDocument().mime_type : "", uri -> {
+                    MediaController.saveFile(selectedObject, path, getParentActivity(), 2, fileName, selectedObject.getDocument() != null ? selectedObject.getDocument().mime_type : "", uri -> {
                         if (getParentActivity() == null) {
                             return;
                         }
@@ -35385,6 +35628,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean didSelectDialogs(DialogsActivity fragment, ArrayList<MessagesStorage.TopicKey> dids, CharSequence message, boolean param, boolean notify, int scheduleDate, int scheduleRepeatPeriod, TopicsFragment topicsFragment) {
+        return didSelectDialogs(fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment, false, false);
+    }
+
+    private boolean didSelectDialogs(DialogsActivity fragment, ArrayList<MessagesStorage.TopicKey> dids, CharSequence message, boolean param, boolean notify, int scheduleDate, int scheduleRepeatPeriod, TopicsFragment topicsFragment, boolean hideAuthor, boolean hideCaption) {
         if ((messagePreviewParams == null && (!fragment.isQuote || replyingMessageObject == null) || fragment.isQuote && replyingMessageObject == null) && forwardingMessage == null && selectedMessagesIds[0].size() == 0 && selectedMessagesIds[1].size() == 0) {
             return false;
         }
@@ -35449,15 +35696,20 @@ public class ChatActivity extends BaseFragment implements
                 for (int a = 0; a < dids.size(); a++) {
                     final long did = dids.get(a).dialogId;
                     final Long price = prices == null ? (Long) 0L : prices.get(did);
+                    if (UnigramChatSettings.bool("SendCommentAfterForward")) {
+                        getSendMessagesHelper().sendMessage(fmessages, did, hideAuthor, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    }
                     if (message != null) {
-                        final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                        final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, notify, scheduleDate > 0 && scheduleDate != 0x7ffffffe && UnigramChatSettings.bool("SendCommentAfterForward") ? scheduleDate + 1 : scheduleDate, scheduleRepeatPeriod, null, false);
                         params.sendMessageChatArguments = getMessageChatSendParams();
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = getSendMonoForumPeerId();
                         params.suggestionParams = messageSuggestionParams;
                         getSendMessagesHelper().sendMessage(params);
                     }
-                    getSendMessagesHelper().sendMessage(fmessages, did, false, false, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    if (!UnigramChatSettings.bool("SendCommentAfterForward")) {
+                        getSendMessagesHelper().sendMessage(fmessages, did, hideAuthor, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    }
                 }
                 fragment.finishFragment();
                 createUndoView();
@@ -35545,6 +35797,10 @@ public class ChatActivity extends BaseFragment implements
                         chatActivity.showFieldPanelForReplyQuote(replyingMessageObject, replyingQuote);
                     } else {
                         chatActivity.showFieldPanelForForward(true, fmessages);
+                        if (hideAuthor && chatActivity.messagePreviewParams != null) {
+                            chatActivity.messagePreviewParams.hideForwardSendersName = true;
+                            chatActivity.messagePreviewParams.hideCaption = hideCaption;
+                        }
                     }
                     if (chatActivity.getDialogId() == getDialogId() && !AndroidUtilities.isTablet()) {
                         removeSelfFromStack();
@@ -35573,6 +35829,7 @@ public class ChatActivity extends BaseFragment implements
                     showFieldPanelForReplyQuote(replyingMessageObject, replyingQuote);
                 } else {
                     showFieldPanelForForward(true, fmessages);
+                    if (hideAuthor && messagePreviewParams != null) { messagePreviewParams.hideForwardSendersName = true; messagePreviewParams.hideCaption = hideCaption; }
                 }
                 if (AndroidUtilities.isTablet()) {
                     hideActionMode();
@@ -36202,11 +36459,8 @@ public class ChatActivity extends BaseFragment implements
         if (searchUserButton != null) {
             searchUserButton.setVisibility(View.GONE);
         }
-        if (channelHashtags || forcePublic || ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.isPublic(currentChat) && searchingHashtag != null) {
-            defaultSearchPage = 2;
-        } else {
-            defaultSearchPage = 0;
-        }
+        defaultSearchPage = org.unigram.android.settings.UnigramChatHooks.hashtagSearchPage(channelHashtags || forcePublic
+                || ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.isPublic(currentChat) && searchingHashtag != null);
         openSearchKeyboard = false;
         if (searchType == SEARCH_CHANNEL_POSTS) {
             HashtagSearchController.getInstance(currentAccount).clearSearchResults(SEARCH_CHANNEL_POSTS);
@@ -40463,6 +40717,10 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressTime(ChatMessageCell cell) {
+            if (!cell.getMessageObject().isImportedForward() && UnigramChatSettings.bool("ShowTimeHint")) {
+                org.unigram.android.settings.UnigramChatMenu.handle(ChatActivity.this, cell.getMessageObject(), org.unigram.android.settings.UnigramChatMenu.DETAILS);
+                return;
+            }
             createUndoView();
             if (undoView == null) {
                 return;
@@ -44896,7 +45154,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void updateBotHelpCellClick(BotHelpCell cell) {
-        final boolean translateButtonEnabled = MessagesController.getInstance(currentAccount).getTranslateController().isContextTranslateEnabled();
+        final boolean translateButtonEnabled = MessagesController.getInstance(currentAccount).getTranslateController().isUnigramTextContextTranslateEnabled();
         if (translateButtonEnabled && LanguageDetector.hasSupport()) {
             final CharSequence text = cell.getText();
             LanguageDetector.detectLanguage(text == null ? "" : text.toString(), lang -> {
@@ -46506,8 +46764,8 @@ public class ChatActivity extends BaseFragment implements
             message.isSponsored() || type == 1 && message.getDialogId() == mergeDialogId ||
             message.messageOwner.action instanceof TLRPC.TL_messageActionSecureValuesSent ||
             isEphemeral ||
-            currentEncryptedChat == null && message.getId() < 0 ||
-            bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE && !(bottomOverlayChatWaitsReply && selectedObject != null && (MessageObject.getTopicId(currentAccount, selectedObject.messageOwner, ChatObject.isForum(currentChat)) != 0 || ChatObject.isMonoForum(currentChat) && canSendMessageToTopic(selectedObject) || selectedObject.wasJustSent))) {
+            message.unigramDeleted || currentEncryptedChat == null && message.getId() < 0 ||
+            bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE && !(bottomOverlayChatWaitsReply && selectedObject != null && (MessageObject.getTopicId(currentAccount, selectedObject.messageOwner, ChatObject.isForum(currentChat)) != 0 || selectedObject.wasJustSent))) {
             allowChatActions = false;
         }
 
@@ -47104,6 +47362,17 @@ public class ChatActivity extends BaseFragment implements
             icons.add(sendMoneyIndex, R.drawable.ic_gram);
         }
 
+        org.unigram.android.settings.UnigramChatMenu.fill(message, !noforwardsOrPaidMedia, allowChatActions, items, icons, options);
+        if (message.unigramDeleted) {
+            for (int i = options.size() - 1; i >= 0; i--) {
+                int option = options.get(i);
+                if (option == OPTION_DELETE || option == OPTION_REPLY || option == OPTION_FORWARD
+                        || option == OPTION_EDIT || option == OPTION_PIN || option == OPTION_SEND_NOW
+                        || option == OPTION_EDIT_SCHEDULE_TIME || option == OPTION_EDIT_PRICE || option == OPTION_EDIT_TODO) {
+                    options.remove(i); items.remove(i); icons.remove(i);
+                }
+            }
+        }
         if (showWelcomeMessageRevertOption(primaryMessage)) {
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
@@ -47712,7 +47981,7 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         try {
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
         return true;
     }
@@ -47903,7 +48172,7 @@ public class ChatActivity extends BaseFragment implements
         }
         fireworksOverlay.start();
         try {
-            fireworksOverlay.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) fireworksOverlay.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {};
     }
 
@@ -48394,4 +48663,16 @@ public class ChatActivity extends BaseFragment implements
         keys.add(Theme.key_actionBarDefaultTitle);
         keys.add(Theme.key_actionBarDefaultIcon);
     }
+    public java.util.List<MessageObject> getUnigramTranslationMessages() {
+        return selectedObjectGroup != null ? new ArrayList<>(selectedObjectGroup.messages)
+            : selectedObject != null ? java.util.Collections.singletonList(selectedObject)
+            : java.util.Collections.emptyList();
+    }
+    public java.util.List<MessageObject> getUnigramTranslationContextMessages() {
+        return chatAdapter != null ? new ArrayList<>(chatAdapter.getMessages()) : java.util.Collections.emptyList();
+    }
+    private boolean isTitleCentered() {
+        return UnigramChatTitle.centered(this);
+    }
+
 }

@@ -1,0 +1,55 @@
+apply plugin: 'org.jetbrains.kotlin.android'
+
+if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+    throw new GradleException('The pinned Nagram translator bytecode requires JDK 21 or newer to build.')
+}
+
+android {
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    defaultConfig {
+        consumerProguardFiles rootProject.file('.fork/translation/translator-consumer-rules.pro')
+    }
+}
+
+// translator 1.6.1 contains only JVM classes: no resources, native libraries or
+// manifest components. Consume its immutable classes.jar while retaining the
+// official client's compileSdk. See .fork/docs/translation-dependency.md.
+configurations {
+    unigramTranslatorArchive { canBeConsumed = false; transitive = false }
+}
+def translatorJar = layout.buildDirectory.file('unigram/translator/translator-1.6.1.jar')
+def extractTranslator = tasks.register('extractUnigramTranslator') {
+    inputs.files(configurations.unigramTranslatorArchive)
+    outputs.file(translatorJar)
+    doLast {
+        def archive = configurations.unigramTranslatorArchive.singleFile
+        def checksum = java.security.MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex().toString()
+        if (checksum != '08cdf350bd21b6cc063a8fb0141eed6cdf06c06772c5080ca38114dce07a8f27') {
+            throw new GradleException('Pinned Nagram translator archive checksum changed; repeat the API compatibility audit.')
+        }
+        def output = translatorJar.get().asFile
+        output.parentFile.mkdirs()
+        def zip = new java.util.zip.ZipFile(archive)
+        try {
+            def bytes = zip.getInputStream(zip.getEntry('classes.jar')).bytes
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+            if (digest != '9e320d75f545614afc882ad21fde6f01bb6f00ee7aa1d0afc014b110fe1db4b4') {
+                throw new GradleException('Nagram translator classes checksum changed.')
+            }
+            output.bytes = bytes
+        } finally { zip.close() }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.16.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.10.0'
+    implementation 'org.apache.commons:commons-text:1.15.0'
+    unigramTranslatorArchive 'app.nekogram.translator:translator:1.6.1@aar'
+    implementation files(translatorJar).builtBy(extractTranslator)
+}

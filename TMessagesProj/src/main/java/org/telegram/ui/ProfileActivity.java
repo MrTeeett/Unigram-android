@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.ilerp;
@@ -666,6 +668,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoHeaderRowEmpty;
     private int infoEndRowEmpty;
     private int phoneRow;
+    private int unigramIdentityRow = -1;
     private int noteRow;
     private int locationRow;
     private int userInfoRow;
@@ -937,7 +940,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         public void createBlurEffect(int actionsSize) {
             this.actionsSize = actionsSize;
-            this.blurEnabled = true; // actionsSize > 0;
+            this.blurEnabled = !org.unigram.android.settings.UnigramGeneralSettings.bool("DisableAvatarBlur"); // actionsSize > 0;
         }
 
         public AvatarImageView(Context context) {
@@ -4304,6 +4307,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listView.setAdapter(listAdapter);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         listView.setOnItemClickListener((view, position, x, y) -> {
+            if (position == unigramIdentityRow) {
+                AndroidUtilities.addToClipboard(org.unigram.android.settings.UnigramGeneralHooks.profileIdentity(currentAccount, userId, chatId));
+                return;
+            }
             if (getParentActivity() == null) {
                 return;
             }
@@ -5452,7 +5459,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //        }
         overlaysView = new OverlaysView(context);
         avatarsBlurView = new ProfileGalleryBlurView(context);
-        avatarsBlurView.setSize(getActionsExtraHeight());
+        avatarsBlurView.setSize(org.unigram.android.settings.UnigramGeneralSettings.bool("DisableAvatarBlur") ? 0 : getActionsExtraHeight());
         avatarsViewPager = new ProfileGalleryView(context, userId != 0 ? userId : -chatId, actionBar, listView, avatarImage, getClassGuid(), overlaysView, avatarsBlurView) {
             @Override
             protected void setCustomAvatarProgress(float progress) {
@@ -6940,7 +6947,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         TLRPC.User user = getMessagesController().getUser(userId);
         if (user != null) {
-            popupLayout.setExpireDateHint(DialogObject.getEmojiStatusUntil(user.emoji_status));
+            popupLayout.setExpireDateHint(DialogObject.getEmojiStatusUntil(UserObject.getEmojiStatus(user)));
         }
         if (emojiStatusGiftId != null) {
             popupLayout.setSelected(emojiStatusGiftId);
@@ -8822,7 +8829,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         avatarsViewPager.setVisibility(View.VISIBLE);
 
                         try {
-                            avatarContainer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                            if (!UnigramChatSettings.bool("DisableVibration")) avatarContainer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                         } catch (Exception ignore) {
                         }
                     }
@@ -8904,7 +8911,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         expandAnimator.start();
                         ignoreScrollOnFullExpand = false;
                         try {
-                            avatarContainer.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                            if (!UnigramChatSettings.bool("DisableVibration")) avatarContainer.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                         } catch (Exception ignore) {
                         }
                     }
@@ -10879,6 +10886,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoHeaderRowEmpty = -1;
         infoEndRowEmpty = -1;
         phoneRow = -1;
+        unigramIdentityRow = -1;
         noteRow = -1;
         userInfoRow = -1;
         locationRow = -1;
@@ -10984,8 +10992,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     setAvatarSectionRow = rowCount++;
                 }
                 numberSectionRow = rowCount++;
-                numberRow = rowCount++;
+                if (!org.unigram.android.settings.UnigramGeneralSettings.bool("HidePhone")) numberRow = rowCount++;
                 setUsernameRow = rowCount++;
+                if (org.unigram.android.settings.UnigramGeneralSettings.integer("IdDcType") != 0) unigramIdentityRow = rowCount++;
                 bioRow = rowCount++;
 
                 settingsSectionRow = rowCount++;
@@ -11069,7 +11078,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
-                if (!isBot && (hasPhone || !hasInfo)) {
+                if (org.unigram.android.settings.UnigramGeneralSettings.integer("IdDcType") != 0) unigramIdentityRow = rowCount++;
+                if (!isBot && (hasPhone || !hasInfo) && !(user != null && user.self && org.unigram.android.settings.UnigramGeneralSettings.bool("HidePhone"))) {
                     phoneRow = rowCount++;
                 }
                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
@@ -11213,7 +11223,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 sharedMediaRow = rowCount++;
             }
         } else if (chatId != 0) {
-            if (chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
+            if (org.unigram.android.settings.UnigramGeneralSettings.integer("IdDcType") != 0
+                    || chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
                 if (emptyRow < 0 && emptyRow2 < 0) {
                     if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
                         emptyRow2 = rowCount++;
@@ -11225,6 +11236,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (actionsView == null) {
                     infoHeaderRow = rowCount++;
                 }
+                if (org.unigram.android.settings.UnigramGeneralSettings.integer("IdDcType") != 0) unigramIdentityRow = rowCount++;
                 if (chatInfo != null) {
                     if (!TextUtils.isEmpty(chatInfo.about)) {
                         channelInfoRow = rowCount++;
@@ -11786,9 +11798,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable2(null);
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
-                if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
+                if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(UserObject.getEmojiStatus(user)) != 0) {
                     rightIconIsStatus = true;
-                    nameTextView.setRightDrawable(getEmojiStatusDrawable(user.emoji_status, true, true));
+                    nameTextView.setRightDrawable(getEmojiStatusDrawable(UserObject.getEmojiStatus(user), true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
                 } else if (getMessagesController().isPremiumUser(user)) {
                     rightIconIsPremium = true;
@@ -13626,7 +13638,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
                     boolean containsQr = false;
                     boolean containsGift = false;
-                    if (position == birthdayRow) {
+                    if (position == unigramIdentityRow) {
+                        detailCell.setTextAndValue(org.unigram.android.settings.UnigramGeneralHooks.profileIdentity(currentAccount, userId, chatId), "ID / DC", true);
+                    } else if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);
                         if (userFull != null && userFull.birthday != null) {
                             final boolean today = BirthdayController.isToday(userFull);
@@ -14487,7 +14501,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
+            } else if (position == unigramIdentityRow || position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
@@ -15812,6 +15826,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoHeaderRowEmpty, sparseIntArray);
             put(++pointer, infoEndRowEmpty, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
+            put(++pointer, unigramIdentityRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);
             put(++pointer, userInfoRow, sparseIntArray);
@@ -16649,7 +16664,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void updateEditColorIcon() {
         if (getContext() == null || editColorItem == null) return;
-        if (getUserConfig().isPremium()) {
+        if (getUserConfig().isPremium() || org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).enabled) {
             editColorItem.setIcon(R.drawable.menu_profile_colors);
         } else {
             Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.menu_profile_colors_locked);

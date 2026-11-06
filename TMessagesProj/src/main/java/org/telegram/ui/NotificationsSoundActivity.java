@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.ClipData;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -464,7 +466,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
             if (view instanceof ToneCell) {
                 ToneCell cell = (ToneCell) view;
                 checkSelection(cell.tone);
-                cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (!UnigramChatSettings.bool("DisableVibration")) cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             }
             return false;
         });

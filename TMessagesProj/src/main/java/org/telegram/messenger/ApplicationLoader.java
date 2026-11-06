@@ -37,6 +37,8 @@ import com.google.android.gms.common.GooglePlayServicesUtil;
 
 import org.json.JSONObject;
 import org.telegram.messenger.utils.Choreographer60FpsContent;
+import org.unigram.android.privacy.UnigramPrivacyPolicy;
+import org.unigram.shared.contracts.UnigramTelemetryCategory;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -79,6 +81,18 @@ public class ApplicationLoader extends Application {
     private static ILocationServiceProvider locationServiceProvider;
 
     @Override
+    public SharedPreferences getSharedPreferences(String name, int mode) {
+        return org.unigram.android.security.UnigramEncryptedPreferences.get(this, name, mode,
+                () -> super.getSharedPreferences(name, mode));
+    }
+
+    @Override
+    public File getNoBackupFilesDir() {
+        return org.unigram.android.security.UnigramPrivateStorage.noBackupDirectory(
+                super.getFilesDir(), super.getNoBackupFilesDir());
+    }
+
+    @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
     }
@@ -103,18 +117,16 @@ public class ApplicationLoader extends Application {
     }
 
     protected IMapsProvider onCreateMapsProvider() {
-        return new GoogleMapsProvider();
+        return org.unigram.android.settings.UnigramGeneralSettings.bool("useOSMDroidMap")
+                ? new OSMDroidMapsProvider() : new GoogleMapsProvider();
     }
 
     public static PushListenerController.IPushListenerServiceProvider getPushProvider() {
-        if (pushProvider == null) {
-            pushProvider = applicationLoaderInstance.onCreatePushProvider();
-        }
-        return pushProvider;
+        return PushListenerController.getProvider();
     }
 
     protected PushListenerController.IPushListenerServiceProvider onCreatePushProvider() {
-        return PushListenerController.GooglePushListenerServiceProvider.INSTANCE;
+        return PushListenerController.getProvider();
     }
 
     public static String getApplicationId() {
@@ -189,11 +201,15 @@ public class ApplicationLoader extends Application {
     }
 
     public static void postInitApplication() {
-        if (applicationInited || applicationContext == null) {
+        if (applicationInited || applicationContext == null
+                || !org.unigram.android.security.UnigramDeviceProfile.isReady()) {
             return;
         }
+        if (!org.unigram.android.settings.UnigramSettingsTransfer.recoverBeforeStartup(applicationContext)) return;
         applicationInited = true;
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
+        org.unigram.android.proxy.UnigramXray.start();
+        org.unigram.android.settings.UnigramServerSync.start();
 
         try {
             LocaleController.getInstance(); //TODO improve
@@ -217,6 +233,8 @@ public class ApplicationLoader extends Application {
                         ConnectionsManager.getInstance(a).checkConnection();
                         FileLoader.getInstance(a).onNetworkChanged(isSlow);
                     }
+                    org.unigram.android.settings.UnigramServerSync.policyChanged();
+                    org.unigram.android.proxy.UnigramXray.networkChanged();
                 }
             };
             IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
@@ -264,6 +282,7 @@ public class ApplicationLoader extends Application {
         }
 
         ApplicationLoader app = (ApplicationLoader) ApplicationLoader.applicationContext;
+        PushListenerController.reconcilePushRegistration();
         app.initPushServices();
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("app initied");
@@ -300,6 +319,26 @@ public class ApplicationLoader extends Application {
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             return;
         }
+
+        if (!org.unigram.android.security.UnigramDeviceProfile.initialize(applicationContext)) {
+            return;
+        }
+
+        if (!org.unigram.android.security.UnigramDeviceProfile.isReady()) {
+            AndroidUtilities.getHelloWorld(); // Initialize before NativeLoader can enter FileLog.
+            NativeLoader.initNativeLibs(applicationContext);
+            org.unigram.android.security.UnigramDeviceProfile.prepareAsync(applicationContext);
+            return;
+        }
+        completeProfileStartup();
+    }
+
+    private boolean profileStartupCompleted;
+
+    public void completeProfileStartup() {
+        if (profileStartupCompleted || !org.unigram.android.security.UnigramDeviceProfile.isReady()) return;
+        if (!org.unigram.android.settings.UnigramSettingsTransfer.recoverBeforeStartup(applicationContext)) return;
+        profileStartupCompleted = true;
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
@@ -341,6 +380,7 @@ public class ApplicationLoader extends Application {
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
+        org.unigram.android.security.UnigramDeviceProfile.prepareAsync(applicationContext);
         new ForegroundDetector(this) {
             @Override
             public void onActivityStarted(Activity activity) {
@@ -361,8 +401,12 @@ public class ApplicationLoader extends Application {
 
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
+        GooglePushListenerServiceProvider.syncPushState();
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
 
+        org.osmdroid.config.Configuration.getInstance().setUserAgentValue("Unigram " + BuildVars.BUILD_VERSION_STRING);
+        org.osmdroid.config.Configuration.getInstance().setOsmdroidBasePath(
+                new java.io.File(applicationContext.getCacheDir(), "osmdroid"));
         LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
 
@@ -371,27 +415,36 @@ public class ApplicationLoader extends Application {
         //}
     }
 
-    private final Runnable debugEverySecondChecks = () -> AndroidUtilities.runOnUIThread(() -> {
-        NotificationCenter.sanitize();
-    });
+    private static android.app.PendingIntent pushServiceAlarm;
 
     public static void startPushService() {
-        SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
-        boolean enabled;
-        if (preferences.contains("pushService")) {
-            enabled = preferences.getBoolean("pushService", true);
-        } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
-        }
-        if (enabled) {
-            try {
-                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
-            } catch (Throwable ignore) {
-
+        if (!org.unigram.android.security.UnigramDeviceProfile.isReady()) return;
+        AndroidUtilities.runOnUIThread(() -> {
+            boolean enabled = !PushListenerController.getProvider().hasServices()
+                    && MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", false);
+            android.app.AlarmManager alarm = (android.app.AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
+            Intent intent = new Intent(applicationContext, NotificationsService.class);
+            if (pushServiceAlarm == null) {
+                pushServiceAlarm = android.app.PendingIntent.getService(applicationContext, 0, intent,
+                        android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
             }
-        } else {
-            applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
-        }
+            alarm.cancel(pushServiceAlarm);
+            if (!enabled) {
+                applicationContext.stopService(intent);
+                return;
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= 26 && org.unigram.android.settings.UnigramGeneralSettings.bool("PushServiceTypeInAppDialog")) {
+                    applicationContext.startForegroundService(intent);
+                } else {
+                    applicationContext.startService(intent);
+                }
+                alarm.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis(),
+                        10 * 60 * 1000, pushServiceAlarm);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     @Override
@@ -623,6 +676,9 @@ public class ApplicationLoader extends Application {
     }
 
     public static void startAppCenter(Activity context) {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.CRASH_REPORT_UPLOAD)) {
+            return;
+        }
         applicationLoaderInstance.startAppCenterInternal(context);
     }
 
@@ -631,6 +687,9 @@ public class ApplicationLoader extends Application {
     }
 
     public static void appCenterLog(Throwable e) {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.CRASH_REPORT_UPLOAD)) {
+            return;
+        }
         applicationLoaderInstance.appCenterLogInternal(e);
     }
 

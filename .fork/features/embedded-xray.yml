@@ -1,0 +1,57 @@
+schema_version: 1
+id: embedded-xray
+title: Single-process app-only Xray proxy and subscriptions
+platforms:
+  - android
+owners:
+  - android-network
+owned_paths:
+  - .fork/features/embedded-xray.yml
+  - .fork/docs/xray-proxy.md
+  - .fork/gradle/xray.gradle
+  - .fork/tools/fetch_xray.py
+  - .fork/tests/test_xray_artifact.py
+  - .fork/licenses/libxray-MIT.txt
+  - .fork/licenses/xray-core-MPL-2.0.txt
+  - .fork/licenses/xray-NOTICE.txt
+  - TMessagesProj/src/main/assets/unigram-licenses/libxray-MIT.txt
+  - TMessagesProj/src/main/assets/unigram-licenses/xray-core-MPL-2.0.txt
+  - TMessagesProj/src/main/assets/unigram-licenses/xray-NOTICE.txt
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXray.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayCore.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayConfig.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayUi.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayQrActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayNodeActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayNodeFields.java
+  - TMessagesProj/src/main/java/org/unigram/android/proxy/UnigramXrayWebViews.java
+integration_paths:
+  - TMessagesProj/build.gradle
+  - TMessagesProj/proguard-rules.pro
+  - TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+  - TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/CameraScanActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncHttp.java
+  - TMessagesProj/src/main/java/org/unigram/android/transcription/ModelDownloadClient.java
+hooks:
+  - telegram-api-gradle-config
+  - optional-telemetry-crash-gateway
+  - unigram-device-profile-tmessagesproj-proguard-rules-pro
+  - unigram-xray-webview-route
+  - unigram-xray-native-proxy-list
+  - unigram-xray-qr-scanner
+external_endpoints:
+  - https://cp.cloudflare.com/
+dependencies:
+  - feature: network-policy
+  - feature: device-profile
+acceptance_tests:
+  - id: xray-artifact-integrity
+    kind: unit
+    command: python -B -m unittest discover -s .fork/tests -p test_xray_artifact.py -v
+  - id: xray-runtime
+    kind: instrumentation
+    requirement: One Xray application PID, authenticated loopback only, system Android DNS with hostname nodes, IPv6/Private DNS and Wi-Fi/mobile/VPN transitions, VPN coexistence, last-good subscriptions, editable local overrides, configurable activation delay, auto-start preference retained across manual disable and native proxy selection, common WebView routing, cancelled navigation, manual HTTPS latency tests, pause/resume and previous-proxy recovery.

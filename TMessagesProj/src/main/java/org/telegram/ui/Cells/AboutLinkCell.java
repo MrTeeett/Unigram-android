@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -416,7 +418,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 }
 
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
 
                 final Layout layout = pressedLinkLayout;
@@ -719,7 +721,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         }
         if (stringBuilder != null && (maxWidth != lastMaxWidth || force)) {
             textLayout = makeTextLayout(stringBuilder, maxWidth);
-            shouldExpand = textLayout.getLineCount() >= 4; // && valueTextView.getVisibility() != View.VISIBLE;
+            shouldExpand = !UnigramChatSettings.bool("ShowFullAbout") && textLayout.getLineCount() >= 4; // && valueTextView.getVisibility() != View.VISIBLE;
 
             if (textLayout.getLineCount() >= 3 && shouldExpand) {
                 int end = Math.max(textLayout.getLineStart(2), textLayout.getLineEnd(2));

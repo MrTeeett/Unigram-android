@@ -4,6 +4,8 @@ import static org.telegram.messenger.voip.VoIPService.getStringFromFile;
 
 import android.text.TextUtils;
 
+import org.unigram.android.privacy.UnigramPrivacyPolicy;
+import org.unigram.shared.contracts.UnigramTelemetryCategory;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
@@ -52,6 +54,7 @@ public class VoIPDebugToSend {
     public void done(long callId, boolean need_debug) {
         final Data data = pending.remove(callId);
         if (data == null || !need_debug) return;
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.CALL_DEBUG_UPLOAD)) return;
 
         TL_phone.saveCallDebug req = new TL_phone.saveCallDebug();
         req.debug = new TLRPC.TL_dataJSON();

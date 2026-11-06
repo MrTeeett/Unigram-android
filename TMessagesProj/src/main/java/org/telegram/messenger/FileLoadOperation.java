@@ -22,6 +22,7 @@ import org.telegram.ui.Storage.CacheModel;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
@@ -234,6 +235,7 @@ public class FileLoadOperation {
     private static int globalRequestPointer;
 
     private boolean encryptFile;
+    private org.unigram.android.security.UnigramEncryptedMedia.Writer mediaWriter;
     private boolean allowDisordererFileSave;
 
     public Object parentObject;
@@ -869,6 +871,7 @@ public class FileLoadOperation {
     }
 
     public boolean start(final FileLoadOperationStream stream, final long streamOffset, final boolean streamPriority) {
+        if (parentObject instanceof TLRPC.TL_theme) setEncryptFile(true);
         startTime = System.currentTimeMillis();
         updateParams();
         if (currentDownloadChunkSize == 0) {
@@ -1049,6 +1052,10 @@ public class FileLoadOperation {
                 cacheFileFinal = new File(storePath, fileNameFinal);
             }
         }
+        if (encryptFile && cacheFileFinal.exists()
+                && !org.unigram.android.security.UnigramEncryptedMedia.ready(cacheFileFinal)) {
+            if (!cacheFileFinal.delete()) { onFail(true, 0); return false; }
+        }
         boolean finalFileExist = cacheFileFinalReady = cacheFileFinal.exists();
         if (finalFileExist && (parentObject instanceof TLRPC.TL_theme || (totalBytesCount != 0 && !ungzip && totalBytesCount != cacheFileFinal.length())) && !delegate.isLocallyCreatedFile(cacheFileFinal.toString())) {
             if (BuildVars.LOGS_ENABLED) {
@@ -1069,39 +1076,12 @@ public class FileLoadOperation {
             boolean newKeyGenerated = false;
 
             if (encryptFile) {
-                File keyFile = new File(FileLoader.getInternalCacheDir(), fileNameFinal + ".key");
-                try {
-                    RandomAccessFile file = new RandomAccessFile(keyFile, "rws");
-                    long len = keyFile.length();
-                    encryptKey = new byte[32];
-                    encryptIv = new byte[16];
-                    if (len > 0 && len % 48 == 0) {
-                        file.read(encryptKey, 0, 32);
-                        file.read(encryptIv, 0, 16);
-                    } else {
-                        Utilities.random.nextBytes(encryptKey);
-                        Utilities.random.nextBytes(encryptIv);
-                        file.write(encryptKey);
-                        file.write(encryptIv);
-                        newKeyGenerated = true;
-                    }
-                    try {
-                        file.getChannel().close();
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    file.close();
-                } catch (Exception e) {
-                    if (AndroidUtilities.isENOSPC(e)) {
-                        LaunchActivity.checkFreeDiscSpaceStatic(1);
-                        FileLog.e(e, false);
-                    } else if (AndroidUtilities.isEROFS(e)) {
-                        SharedConfig.checkSdCard(cacheFileFinal);
-                        FileLog.e(e, false);
-                    } else {
-                        FileLog.e(e);
-                    }
-                }
+                mediaWriter = new org.unigram.android.security.UnigramEncryptedMedia.Writer();
+                encryptKey = mediaWriter.key;
+                encryptIv = mediaWriter.iv.clone();
+                newKeyGenerated = true;
+                File keyFile = org.unigram.android.security.UnigramEncryptedMedia.keyFile(cacheFileFinal);
+                if (keyFile.exists() && !keyFile.delete()) { onFail(true, 0); return false; }
             }
 
             boolean[] preloaded = new boolean[]{false};
@@ -1650,7 +1630,7 @@ public class FileLoadOperation {
                         boolean renameResult;
                         if (parentObject instanceof TLRPC.TL_theme) {
                             try {
-                                renameResult = AndroidUtilities.copyFile(cacheFileTempLocal, cacheFileFinal);
+                                renameResult = copyDownloadedFile(cacheFileTempLocal, cacheFileFinal);
                             } catch (Exception e) {
                                 renameResult = false;
                                 FileLog.e(e);
@@ -1682,7 +1662,7 @@ public class FileLoadOperation {
                         }
                         if (!renameResult && renameRetryCount == 3) {
                             try {
-                                renameResult = AndroidUtilities.copyFile(cacheFileTempLocal, cacheFileFinal);
+                                renameResult = copyDownloadedFile(cacheFileTempLocal, cacheFileFinal);
                                 if (renameResult) {
                                     cacheFileFinal.delete();
                                 }
@@ -1721,6 +1701,27 @@ public class FileLoadOperation {
                         return;
                     }
                 }
+                if (mediaWriter != null) {
+                    try {
+                        mediaWriter.finish(org.unigram.android.security.UnigramEncryptedMedia.keyFile(cacheFileFinal));
+                        if (parentObject instanceof TLRPC.TL_theme) {
+                            File keyFile = org.unigram.android.security.UnigramEncryptedMedia.keyFile(cacheFileFinal);
+                            byte[] theme;
+                            try (org.unigram.android.security.UnigramEncryptedMedia.Reader input =
+                                         new org.unigram.android.security.UnigramEncryptedMedia.Reader(cacheFileFinal, keyFile)) {
+                                if (input.size() > org.unigram.android.security.UnigramProfileFiles.MAX_BYTES) throw new java.io.IOException();
+                                theme = new byte[(int) input.size()];
+                                if (input.readAt(0, theme, 0, theme.length) != theme.length) throw new java.io.IOException();
+                            }
+                            try { org.unigram.android.security.UnigramProfileFiles.write(cacheFileFinal, theme); }
+                            finally { Arrays.fill(theme, (byte) 0); }
+                            keyFile.delete();
+                        }
+                    } catch (Exception e) {
+                        Utilities.stageQueue.postRunnable(() -> onFail(false, 0));
+                        return;
+                    }
+                }
                 Utilities.stageQueue.postRunnable(() -> {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("finished downloading file to " + cacheFileFinal + " time = " + (System.currentTimeMillis() - startTime) + " dc = " + datacenterId + " size = " + AndroidUtilities.formatFileSize(totalBytesCount));
@@ -1749,6 +1750,18 @@ public class FileLoadOperation {
             delegate.didPreFinishLoading(FileLoadOperation.this, cacheFileFinal);
         }
 
+    }
+
+    private boolean copyDownloadedFile(File source, File destination) throws java.io.IOException {
+        if (!(parentObject instanceof TLRPC.TL_theme)) return AndroidUtilities.copyFile(source, destination);
+        try (FileInputStream input = new FileInputStream(source);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            byte[] buffer = new byte[8192];
+            int amount;
+            while ((amount = input.read(buffer)) != -1) output.write(buffer, 0, amount);
+            output.getFD().sync();
+        }
+        return true;
     }
 
     private void delayRequestInfo(RequestInfo requestInfo) {
@@ -1984,6 +1997,7 @@ public class FileLoadOperation {
                         encryptIv[13] = (byte) ((offset >> 16) & 0xff);
                         encryptIv[12] = (byte) ((offset >> 24) & 0xff);
                         Utilities.aesCtrDecryption(bytes.buffer, encryptKey, encryptIv, 0, bytes.limit());
+                        mediaWriter.add(bytes.buffer, requestInfo.offset);
                     }
 
                     if (notLoadedBytesRanges != null) {

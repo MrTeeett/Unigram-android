@@ -1,5 +1,7 @@
 package org.telegram.messenger;
 
+import org.unigram.android.translation.donor.parts.RichMessageTransHelper;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.tgnet.TLObject.hasFlag;
@@ -204,6 +206,8 @@ public class RichMessageLayout {
 
     private int fontSize;
     private float density;
+    private boolean unigramTranslated;
+    private String unigramTranslatedLanguage;
 
     public boolean isRtl() { return richMessage != null && richMessage.rtl; }
     public boolean isOut() { return messageObject != null && messageObject.isOutOwner(); }
@@ -230,6 +234,10 @@ public class RichMessageLayout {
         this.resourcesProvider = resourcesProvider;
         fontSize = SharedConfig.fontSize;
         density = AndroidUtilities.density;
+        unigramTranslated = RichMessageTransHelper.isTranslated(messageObject);
+        unigramTranslatedLanguage = RichMessageTransHelper.getTranslatedLanguage(messageObject);
+        unigramTranslated = RichMessageTransHelper.isTranslated(messageObject);
+        unigramTranslatedLanguage = RichMessageTransHelper.getTranslatedLanguage(messageObject);
         textPaint.setTextSize(dp(fontSize));
         numTextPaint.setTextSize(dp(fontSize));
     }
@@ -286,7 +294,9 @@ public class RichMessageLayout {
             richMessage != newRichMessage ||
             fontSize != SharedConfig.fontSize ||
             Math.abs(density - AndroidUtilities.density) > 0.1f ||
-            maxWidth != this.maxWidth
+            maxWidth != this.maxWidth ||
+            unigramTranslated != RichMessageTransHelper.isTranslated(messageObject) ||
+            !android.text.TextUtils.equals(unigramTranslatedLanguage, RichMessageTransHelper.getTranslatedLanguage(messageObject))
         );
     }
 
@@ -387,6 +397,8 @@ public class RichMessageLayout {
         joinedText = "";
         fontSize = SharedConfig.fontSize;
         density = AndroidUtilities.density;
+        unigramTranslated = RichMessageTransHelper.isTranslated(messageObject);
+        unigramTranslatedLanguage = RichMessageTransHelper.getTranslatedLanguage(messageObject);
         textPaint.setTextSize(dp(SharedConfig.fontSize));
         numTextPaint.setTextSize(dp(SharedConfig.fontSize));
         isPart = false;
@@ -2117,7 +2129,9 @@ public class RichMessageLayout {
         if (text instanceof TL_iv.textEmpty) {
 
         } else if (text instanceof TL_iv.textPlain) {
-            out.append(((TL_iv.textPlain) text).text);
+            String plainText = ((TL_iv.textPlain) text).text;
+            String translatedText = RichMessageTransHelper.getCachedTranslation(messageObject, plainText);
+            out.append(translatedText != null ? translatedText : (plainText == null ? "" : plainText));
         } else if (text instanceof TL_iv.textDiff) {
             final TL_iv.textDiff textDiff = (TL_iv.textDiff) text;
             final boolean textEmpty = RichTextStyle.isEmpty(textDiff.text);

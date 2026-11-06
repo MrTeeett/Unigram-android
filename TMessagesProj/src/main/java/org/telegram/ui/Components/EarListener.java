@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -285,7 +287,7 @@ public class EarListener implements SensorEventListener {
     }
 
     private boolean isNearToSensor(float value) {
-        return value < 5.0f && value != proximitySensor.getMaximumRange();
+        return !UnigramChatSettings.bool("DisableProximityEvents") && value < 5.0f && value != proximitySensor.getMaximumRange();
     }
 
     @Override

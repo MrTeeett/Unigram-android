@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">Unigram</string>
+    <string name="AppNameBeta">Unigram Beta</string>
     <string name="LanguageName">Português (Brasil)</string>
     <string name="English">Inglês</string>
     <string name="LanguageNameInEnglish">Portuguese (Brazil)</string>
@@ -274,17 +274,13 @@
     <string name="NewMessageTitle">Nova Mensagem</string>
     <string name="InviteFriendsHelp">Selecione os contatos para convidar ao Telegram</string>
     <string name="InviteToTelegram">CONVIDAR PARA O TELEGRAM</string>
-    <string name="ShareTelegram">Compartilhar o Telegram...</string>
     <string name="UpdateContactsTitle">Atualizar contatos?</string>
     <string name="UpdateContactsMessage">O Telegram detectou muitos contatos não sincronizados, deseja sincronizá-los agora? Escolha \'OK\' se você está usando seu próprio celular, cartão SIM e conta do Google.</string>
     <string name="SortedByName">Listado por Nome</string>
     <string name="SortedByLastSeen">Listado por Visto por Último</string>
     <string name="AddContactByPhone">Adicionar %1$s</string>
     <string name="PhoneNumberSearch">Número de telefone</string>
-    <string name="NoContactsYet">Você ainda não tem contatos no Telegram</string>
-    <string name="NoContactsYetLine1">Convide amigos para testar o Telegram</string>
-    <string name="NoContactsYetLine2">Encontre pessoas próximas</string>
-    <string name="NoContactsYetLine3">Busque pessoas por nome de usuário</string>
+    <!-- Unigram: retired Telegram strings without default resources were removed. -->
     <string name="NewContactAlertTitle">Novo contato</string>
     <string name="NewContactAlertMessage">O número de telefone **%1$s** não está nos seus contatos. Deseja adicionar?</string>
     <string name="NewContactAlertButton">Adicionar contato</string>

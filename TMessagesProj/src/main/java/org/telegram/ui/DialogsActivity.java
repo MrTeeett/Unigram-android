@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -758,7 +760,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean isPremiumHintUpgrade;
 
     private Long statusDrawableGiftId;
-    private Drawable logoDrawable;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable statusDrawable;
     private AnimatedStatusView animatedStatusView;
     public RightSlidingDialogContainer rightSlidingDialogContainer;
@@ -2265,7 +2266,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 if (!canShowHiddenArchive) {
                                     canShowHiddenArchive = true;
                                     try {
-                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                        if (!UnigramChatSettings.boolForDisplay("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                     } catch (Exception ignored) {}
                                     if (parentPage.pullForegroundDrawable != null) {
                                         parentPage.pullForegroundDrawable.colorize(true);
@@ -2275,6 +2276,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 parentPage.archivePullViewState = ARCHIVE_ITEM_STATE_SHOWED;
                                 if (AndroidUtilities.isAccessibilityScreenReaderEnabled()) {
                                     AndroidUtilities.makeAccessibilityAnnouncement(LocaleController.getString(R.string.AccDescrArchivedChatsShown));
+                                }
+
+                                if (org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("OpenArchiveOnPull")) {
+                                    AndroidUtilities.runOnUIThread(() -> {
+                                        if (getParentActivity() == null || isFinishing()) return;
+                                        Bundle args = new Bundle();
+                                        args.putInt("folderId", 1);
+                                        args.putBoolean("onlySelect", onlySelect);
+                                        DialogsActivity archive = new DialogsActivity(args);
+                                        archive.setDelegate(delegate);
+                                        presentFragment(archive, onlySelect);
+                                    }, 200);
                                 }
                             }
                         }
@@ -2435,6 +2448,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
                 } else {
                     int currentDialogsType = initialDialogsType;
+                    if (folderId == 1 && org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("DoNotUnarchiveBySwipe")
+                            && SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE
+                            && !DialogObject.isFolderDialogId(dialogId)) {
+                        dialogCell.setSliding(false);
+                        return 0;
+                    }
                     try {
                         currentDialogsType = parentPage.dialogsAdapter.getDialogsType();
                     } catch (Exception ignore) {
@@ -2822,6 +2841,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 .add(NotificationCenter.dialogsNeedReload)
                 .add(NotificationCenter.dialogFiltersUpdated)
                 .add(NotificationCenter.updateInterfaces)
+                .add(NotificationCenter.mainUserInfoChanged)
                 .add(NotificationCenter.encryptedChatUpdated)
                 .add(NotificationCenter.contactsDidLoad)
                 .add(NotificationCenter.appDidLogout)
@@ -2922,6 +2942,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private Drawable premiumStar;
+    private final org.unigram.android.settings.UnigramGhostUi unigramGhostUi = new org.unigram.android.settings.UnigramGhostUi(this);
 
     public void updateStatus(TLRPC.User user, boolean animated) {
         if (dialogStoriesCell != null) {
@@ -2932,8 +2953,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
         statusDrawableGiftId = null;
+        if (unigramGhostUi.showStatus(statusDrawable, animated)) return;
         if (emojiStatusId != null) {
-            final boolean isCollectible = user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible;
+            final boolean isCollectible = UserObject.getEmojiStatus(user) instanceof TLRPC.TL_emojiStatusCollectible;
             statusDrawable.set(emojiStatusId, animated);
             statusDrawable.setParticles(isCollectible, animated);
             if (isCollectible) {
@@ -3139,6 +3161,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
+        if (!onlySelect && org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideBottomNavigationBar")) {
+            menu.addItem(-1001, R.drawable.msg_settings).setOnClickListener(v -> presentFragment(new SettingsActivity()));
+        }
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
             fragmentSearchFieldWatcher.toggleSearch(true);
@@ -3436,14 +3461,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
-                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
-                // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
-                // theme hook only recolors when the color differs from the last one applied
-                logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                actionBar.setTitle(ssb, statusDrawable);
+                actionBar.setTitle(org.unigram.android.settings.UnigramGeneralHooks.dialogTitle(currentAccount, null, "Unigram"), statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -3482,7 +3500,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 protected void onDefaultTabMoved() {
                     if (!getMessagesController().premiumFeaturesBlocked()) {
                         try {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                            if (!UnigramChatSettings.boolForDisplay("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                         } catch (Exception ignore) {}
                         topBulletin = BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.filter_reorder, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.LimitReachedReorderFolder, LocaleController.getString(R.string.FilterAllChats))), LocaleController.getString(R.string.PremiumMore), Bulletin.DURATION_PROLONG, () -> {
                             showDialog(new PremiumFeatureBottomSheet(DialogsActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_ADVANCED_CHAT_MANAGEMENT, true));
@@ -3492,6 +3510,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             };
+            filterTabsView.setCurrentAccount(currentAccount);
+            actionBar.setOnLongClickListener(v -> {
+                if (org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideAllTab")
+                        && filterTabsView.getDefaultTabId() != filterTabsView.getCurrentTabId()) {
+                    filterTabsView.toggleAllTabs(true);
+                    filterTabsView.selectDefaultTab();
+                }
+                return false;
+            });
             filterTabsView.setVisibility(View.GONE);
             canShowFilterTabsView = false;
             animatorFilterTabsVisible.setValue(false, false);
@@ -3506,6 +3533,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         builder.setMessage(LocaleController.getString(R.string.FilterDeleteAlert));
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                         builder.setPositiveButton(LocaleController.getString(R.string.Delete), (dialog2, which2) -> {
+                            if (dialogFilter.unigramLocal || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+                                if (dialogFilter.unigramLocal && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) org.unigram.android.settings.UnigramChatFolders.remove(currentAccount, dialogFilter.id);
+                                return;
+                            }
                             TLRPC.TL_messages_updateDialogFilter req = new TLRPC.TL_messages_updateDialogFilter();
                             req.id = dialogFilter.id;
                             getConnectionsManager().sendRequest(req, null);
@@ -3593,6 +3624,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public int getTabCounter(int tabId) {
+                    if (org.unigram.android.settings.UnigramGeneralSettings.integerForDisplay("IgnoreUnreadCount") == 2) return 0;
                     if (initialDialogsType == DIALOGS_TYPE_FORWARD) {
                         return 0;
                     }
@@ -3723,7 +3755,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 showDoneItem(true);
                             })
                             .add(R.drawable.msg_edit, defaultTab ? LocaleController.getString(R.string.FilterEditAll) : LocaleController.getString(R.string.FilterEdit), () -> {
-                                presentFragment(defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter));
+                                presentFragment(defaultTab ? new FiltersSetupActivity(currentAccount) : new FilterCreateActivity(dialogFilter, currentAccount));
                             })
                             .addIf(dialogFilter != null && !dialogs.isEmpty(), muteAll ? R.drawable.msg_mute : R.drawable.msg_unmute, muteAll ? LocaleController.getString(R.string.FilterMuteAll) : LocaleController.getString(R.string.FilterUnmuteAll), () -> {
                                 int count = 0;
@@ -3849,7 +3881,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 currentCount = 0;
                             }
                             int totalCount = currentCount + alwaysShow.size();
-                            if ((totalCount > getMessagesController().dialogFiltersChatsLimitDefault && !getUserConfig().isPremium()) || totalCount > getMessagesController().dialogFiltersChatsLimitPremium) {
+                            if ((totalCount > (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.shared.contracts.UnigramLocalFolders.PEERS : getMessagesController().dialogFiltersChatsLimitDefault) && !getUserConfig().isPremium()) || totalCount > (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.shared.contracts.UnigramLocalFolders.PEERS : getMessagesController().dialogFiltersChatsLimitPremium)) {
                                 showDialog(new LimitReachedBottomSheet(DialogsActivity.this, fragmentView.getContext(), LimitReachedBottomSheet.TYPE_CHATS_IN_FOLDER, currentAccount, null));
                                 return;
                             }
@@ -3891,7 +3923,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 }
                             }
                         } else {
-                            presentFragment(new FilterCreateActivity(null, alwaysShow));
+                            presentFragment(new FilterCreateActivity(null, alwaysShow, currentAccount));
                         }
                         hideActionMode(true);
                     });
@@ -4213,7 +4245,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 canShowHiddenArchive = canShowInternal;
                                 if (viewPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
                                     try {
-                                        viewPage.listView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                        if (!UnigramChatSettings.boolForDisplay("DisableVibration")) viewPage.listView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                     } catch (Exception ignored) {}
                                     if (viewPage.pullForegroundDrawable != null) {
                                         viewPage.pullForegroundDrawable.colorize(canShowInternal);
@@ -5093,7 +5125,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     return;
                 }
                 try {
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    if (!UnigramChatSettings.boolForDisplay("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 } catch (Exception ignored) {}
                 if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
                     if (!storiesEnabled) {
@@ -5233,6 +5265,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         };
         dialogStoriesCell.setActionBar(actionBar);
         dialogStoriesCell.setMenuItemsOffset(isArchive() ? dp(68) : dpf2(16.66f));
+        updateUnigramDialogTitle();
         dialogStoriesCell.allowGlobalUpdates = false;
         dialogStoriesCell.setVisibility(View.GONE);
         animateToHasStories = false;
@@ -5261,7 +5294,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         undoView[1] = null;
 
         if (hasMainTabs) {
-            actionBar.getTitlesContainer().setTranslationX(dp(4));
+            actionBar.getTitlesContainer().setTranslationX(actionBar.isCentered() ? 0 : dp(4));
             ThemeBind.actionBarTitleColor(actionBar, Theme.key_telegram_color_dialogsLogo, getResourceProvider());
         }
 
@@ -5785,7 +5818,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
-        TLRPC.User user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
+        TLRPC.User user = getUserConfig().getCurrentUser();
         int xoff = 0, yoff = 0;
         boolean hasEmoji = false;
         SimpleTextView actionBarTitle = actionBar.getTitleTextView();
@@ -5856,8 +5889,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         };
-        if (user != null && DialogObject.getEmojiStatusUntil(user.emoji_status) > 0) {
-            popupLayout.setExpireDateHint(DialogObject.getEmojiStatusUntil(user.emoji_status));
+        if (user != null && DialogObject.getEmojiStatusUntil(UserObject.getEmojiStatus(user)) > 0) {
+            popupLayout.setExpireDateHint(DialogObject.getEmojiStatusUntil(UserObject.getEmojiStatus(user)));
         }
         if (statusDrawableGiftId != null) {
             popupLayout.setSelected(statusDrawableGiftId);
@@ -6801,13 +6834,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filterTabsView.removeTabs();
                 for (int a = 0, N = filters.size(); a < N; a++) {
                     if (filters.get(a).isDefault()) {
-                        filterTabsView.addTab(a, 0, LocaleController.getString(R.string.FilterAllChats), null, false, true, filters.get(a).locked);
+                        if (filterTabsView.showAllChatsTab) filterTabsView.addTab(a, 0, LocaleController.getString(R.string.FilterAllChats), filters.get(a).emoticon, null, false, true, filters.get(a).locked);
                     } else {
                         final MessagesController.DialogFilter filter = filters.get(a);
-                        filterTabsView.addTab(a, filter.localId, filter.name, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
+                        filterTabsView.addTab(a, filter.localId, filter.name, filter.emoticon, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
                     }
                 }
-                if (stableId >= 0) {
+                if (org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideAllTab") && stableId <= 0) {
+                    id = filterTabsView.getFirstTabId();
+                    updateCurrentTab = true;
+                    viewPages[0].selectedType = id;
+                    filterTabsView.selectTabWithStableId(filterTabsView.getStableId(0));
+                } else if (stableId >= 0) {
                     if (selectWithStableId) {
                         if (!filterTabsView.selectTabWithStableId(stableId)) {
                             while (id >= 0 && !filterTabsView.selectTabWithStableId(filterTabsView.getStableId(id))) {
@@ -6944,6 +6982,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        updateUnigramDialogTitle();
+        updateStatus(getUserConfig().getCurrentUser(), false);
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
         }
@@ -8349,7 +8389,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void onArchiveLongPress(View view) {
         try {
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.boolForDisplay("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
         BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity());
         final boolean hasUnread = getMessagesStorage().getArchiveUnreadCount() != 0;
@@ -8599,7 +8639,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int pinnedSecretCount = 0;
             int newPinnedCount = 0;
             int newPinnedSecretCount = 0;
-            ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(folderId);
+            ArrayList<TLRPC.Dialog> dialogs = org.unigram.android.settings.UnigramChatFolders.project(currentAccount, folderId, getMessagesController().getDialogs(folderId));
             for (int a = 0, N = dialogs.size(); a < N; a++) {
                 TLRPC.Dialog dialog1 = dialogs.get(a);
                 if (dialog1 instanceof TLRPC.TL_dialogFolder) {
@@ -8642,6 +8682,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     maxPinnedCount = getMessagesController().maxPinnedDialogsCountDefault;
                 }
             }
+            if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) maxPinnedCount = org.unigram.shared.contracts.UnigramLocalFolders.PEERS;
             hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
         }
 
@@ -8782,7 +8823,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateFloatingButtonVisibility(boolean animated) {
-        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+        final boolean isVisible = !org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("DisableDialogsFloatingButton") && !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
@@ -8922,7 +8963,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (isOpen && afterSignup) {
                 try {
-                    fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.boolForDisplay("DisableVibration")) fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {}
                 if (getParentActivity() instanceof LaunchActivity) {
                     ((LaunchActivity) getParentActivity()).getFireworksOverlay().start();
@@ -9076,7 +9117,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filter != null) {
             return filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
         }
-        return dialog.pinned;
+        return org.unigram.android.settings.UnigramChatFolders.pinned(currentAccount, dialog);
     }
 
     private void performSelectedDialogsAction(ArrayList<Long> selectedDialogs, int action, boolean alert, boolean longPress) {
@@ -9116,7 +9157,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     undoView.showWithAction(0, undoAction, null, () -> getMessagesController().addDialogToFolder(copy, folderId == 0 && communityId == 0 ? 0 : 1, -1, null, 0));
                 }
             } else {
-                ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(folderId);
+                ArrayList<TLRPC.Dialog> dialogs = org.unigram.android.settings.UnigramChatFolders.project(currentAccount, folderId, getMessagesController().getDialogs(folderId));
                 if (viewPages != null && dialogs.isEmpty() && !hasStories) {
                     viewPages[0].listView.setEmptyView(null);
                     viewPages[0].progressView.setVisibility(View.INVISIBLE);
@@ -9130,7 +9171,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int pinnedSecretCount = 0;
             int newPinnedCount = 0;
             int newPinnedSecretCount = 0;
-            ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(folderId);
+            ArrayList<TLRPC.Dialog> dialogs = org.unigram.android.settings.UnigramChatFolders.project(currentAccount, folderId, getMessagesController().getDialogs(folderId));
             for (int a = 0, N = dialogs.size(); a < N; a++) {
                 TLRPC.Dialog dialog = dialogs.get(a);
                 if (dialog instanceof TLRPC.TL_dialogFolder) {
@@ -9174,6 +9215,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 maxPinnedCount = getUserConfig().isPremium() ? getMessagesController().dialogFiltersPinnedLimitPremium : getMessagesController().dialogFiltersPinnedLimitDefault;
             }
+            if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) maxPinnedCount = org.unigram.shared.contracts.UnigramLocalFolders.PEERS;
             if (newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount) {
                 if (folderId != 0 || filter != null) {
                     AlertsCreator.showSimpleAlert(DialogsActivity.this, LocaleController.formatString("PinFolderLimitReached", R.string.PinFolderLimitReached, LocaleController.formatPluralString("Chats", maxPinnedCount)));
@@ -9612,7 +9654,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             updated = true;
         } else {
-            updated = getMessagesController().pinDialog(selectedDialog, pin, null, -1);
+            updated = org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)
+                    ? org.unigram.android.settings.UnigramChatFolders.pin(currentAccount, selectedDialog, pin)
+                    : getMessagesController().pinDialog(selectedDialog, pin, null, -1);
         }
 
 
@@ -9675,7 +9719,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void updateUnigramDialogTitle() {
+        if (onlySelect || folderId != 0 || communityId != 0 || actionBar == null
+                || actionBar.isActionModeShowed(null)) {
+            return;
+        }
+        CharSequence folder = null;
+        if (filterTabsView != null && viewPages != null && viewPages[0] != null) {
+            int selected = viewPages[0].selectedType;
+            ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+            folder = selected == filterTabsView.getDefaultTabId()
+                    ? getString(R.string.FilterAllChats)
+                    : selected >= 0 && selected < filters.size() ? filters.get(selected).name : null;
+        }
+        CharSequence title = org.unigram.android.settings.UnigramGeneralHooks.dialogTitle(currentAccount, folder, "Unigram");
+        actionBar.setTitle(title, statusDrawable);
+        if (dialogStoriesCell != null) dialogStoriesCell.setDialogTitle(title);
+    }
+
     private void updateCounters(boolean hide) {
+        updateUnigramDialogTitle();
         int canClearHistoryCount = 0;
         int canDeleteCount = 0;
         int canUnpinCount = 0;
@@ -10521,6 +10584,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateProxyButton(false, false);
         } else if (id == NotificationCenter.updateInterfaces) {
             Integer mask = (Integer) args[0];
+            if ((mask & MessagesController.UPDATE_MASK_ALL) == MessagesController.UPDATE_MASK_ALL && searchViewPager != null) {
+                searchViewPager.dialogsSearchAdapter.unigramRefreshSponsoredVisibility();
+            }
             updateVisibleRows(mask);
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
                 filterTabsView.checkTabsCounter();
@@ -10540,6 +10606,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             updateStatus(UserConfig.getInstance(account).getCurrentUser(), true);
+            updateUnigramDialogTitle();
         } else if (id == NotificationCenter.appDidLogout) {
             dialogsLoaded[currentAccount] = false;
         } else if (id == NotificationCenter.encryptedChatUpdated) {
@@ -10750,6 +10817,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             checkSuggestClearDatabase();
         } else if (id == NotificationCenter.userEmojiStatusUpdated) {
             updateStatus((TLRPC.User) args[0], true);
+        } else if (id == NotificationCenter.mainUserInfoChanged) {
+            updateStatus(getUserConfig().getCurrentUser(), true);
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
             updateStatus(UserConfig.getInstance(account).getCurrentUser(), true);
             updateStoriesPosting();
@@ -10931,7 +11000,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
-            return messagesController.getDialogs(folderId);
+            return org.unigram.android.settings.UnigramChatFolders.project(currentAccount, folderId, messagesController.getDialogs(folderId));
         } else if (dialogsType == DIALOGS_TYPE_WIDGET || dialogsType == DIALOGS_TYPE_IMPORT_HISTORY) {
             return messagesController.dialogsServerOnly;
         } else if (dialogsType == DIALOGS_TYPE_ADD_USERS_TO) {
@@ -13253,7 +13322,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 Bulletin.make(DialogsActivity.this, layout, duration).show();
                 try {
-                    fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.boolForDisplay("DisableVibration")) fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {}
 
             }, () -> getMessagesController().removeSuggestion(0, "SETUP_LOGIN_EMAIL"),
@@ -13389,6 +13458,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             Bundle args = new Bundle();
             presentFragment(new GroupCreateActivity(args));
         });
+        unigramGhostUi.addMenu(io);
         io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -13712,7 +13782,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         final float factor0 = isSupportSearch() ? 1 : 0;
         final float factor1 = (1f - actionModeVisible) * (1f - animatorDoneButtonVisible.getFloatValue());
-        final float factor2 = Math.max(searchFieldVisible, alphaByScrollOffset * (1f - getRightSlidingProgress()));
+        final float factor2 = org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideDialogsSearchField")
+                ? searchFieldVisible : Math.max(searchFieldVisible, alphaByScrollOffset * (1f - getRightSlidingProgress()));
 
         final float alpha = factor0 * factor1 * factor2;
 
@@ -13772,7 +13843,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemDownloadsVisibility() {
-        final float factor0 = downloadsItemVisible ? 1 : 0;
+        final float factor0 = downloadsItemVisible || org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("AlwaysShowDownloadIcon") ? 1 : 0;
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
@@ -14156,7 +14227,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private int lastLogoDrawableColor;
     private int lastPremiumStarColor;
 
     private void updateStatusColors() {
@@ -14279,13 +14349,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (dialogStoriesCell != null) {
                         dialogStoriesCell.updateColors();
-                    }
-                    if (logoDrawable != null) {
-                        final int logoColor = getThemedColor(Theme.key_telegram_color_dialogsLogo);
-                        if (logoColor != lastLogoDrawableColor) {
-                            lastLogoDrawableColor = logoColor;
-                            logoDrawable.setColorFilter(logoColor, PorterDuff.Mode.MULTIPLY);
-                        }
                     }
                     // actionModeCloseView: colors are kept by its ThemeBind bindings
                     if (fragmentSearchField != null) {

@@ -45,6 +45,7 @@ public class DialogCellTags {
         private final static float heightDp = 14.66f;
 
         public int filterId;
+        public int filterLocalId;
         public int colorId;
 
         Text text;
@@ -73,6 +74,7 @@ public class DialogCellTags {
         public static Tag fromFilter(View view, int currentAccount, MessagesController.DialogFilter filter) {
             Tag tag = new Tag();
             tag.filterId = filter.id;
+            tag.filterLocalId = filter.localId;
             tag.colorId = filter.color;
 
             CharSequence text = new SpannableStringBuilder((filter.name == null ? "" : filter.name).toUpperCase());
@@ -107,7 +109,7 @@ public class DialogCellTags {
         final AccountInstance account = AccountInstance.getInstance(currentAccount);
         final MessagesController controller = MessagesController.getInstance(currentAccount);
 
-        if (!(controller.folderTags && account.getUserConfig().isPremium())) {
+        if (!(controller.folderTags && (account.getUserConfig().isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)))) {
             final boolean wasEmpty = tags.isEmpty();
             tags.clear();
             return !wasEmpty;
@@ -153,7 +155,8 @@ public class DialogCellTags {
                 changed = true;
                 tags.remove(i);
                 i--;
-            } else if (filter.color != tag.colorId || filter.name != null && tag.text != null && filter.name.length() != tag.text.getText().length()) {
+            } else if (filter.color != tag.colorId || filter.unigramLocal && filter.localId != tag.filterLocalId
+                    || filter.name != null && tag.text != null && filter.name.length() != tag.text.getText().length()) {
                 tags.set(i, Tag.fromFilter(parentView, currentAccount, filter));
                 changed = true;
             }

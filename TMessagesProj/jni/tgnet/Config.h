@@ -19,11 +19,13 @@ public:
 
     NativeByteBuffer *readConfig();
     void writeConfig(NativeByteBuffer *buffer);
+    bool unavailable() const { return unigramUnavailable; }
 
 private:
     int32_t instanceNum;
     std::string configPath;
     std::string backupPath;
+    bool unigramUnavailable = false;
 };
 
 #endif

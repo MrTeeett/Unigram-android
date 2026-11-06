@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx.invalid/contracts/v1/settings-v1.schema.json",
+  "title": "NX privacy-first settings v1",
+  "type": "object",
+  "required": [
+    "schemaVersion", "privacy", "push", "providers", "models", "sync",
+    "updater", "export", "display"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "privacy": {
+      "type": "object",
+      "required": [
+        "mode", "optionalTelemetry", "crashUpload", "connectionLedger",
+        "strictProxyOnly"
+      ],
+      "properties": {
+        "mode": { "enum": ["privacy", "standard"], "default": "privacy" },
+        "optionalTelemetry": { "type": "boolean", "default": false },
+        "crashUpload": { "type": "boolean", "default": false },
+        "connectionLedger": { "type": "boolean", "default": false },
+        "strictProxyOnly": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": true
+    },
+    "push": {
+      "type": "object",
+      "required": ["provider"],
+      "properties": {
+        "provider": {
+          "enum": ["none", "internal", "unified_push", "fcm"],
+          "default": "none"
+        }
+      },
+      "additionalProperties": true
+    },
+    "providers": {
+      "type": "object",
+      "required": ["translation", "aiCompose", "cloudTranscription"],
+      "properties": {
+        "translation": { "$ref": "#/$defs/translationProvider" },
+        "aiCompose": { "$ref": "#/$defs/provider" },
+        "cloudTranscription": { "$ref": "#/$defs/provider" }
+      },
+      "additionalProperties": true
+    },
+    "models": {
+      "type": "object",
+      "required": ["automaticDownloads"],
+      "properties": { "automaticDownloads": { "type": "boolean", "default": false } },
+      "additionalProperties": true
+    },
+    "sync": {
+      "type": "object",
+      "required": ["savedMessages", "webDav"],
+      "properties": {
+        "savedMessages": { "type": "boolean", "default": false },
+        "webDav": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": true
+    },
+    "updater": {
+      "type": "object",
+      "required": ["automaticDownloads", "channel"],
+      "properties": {
+        "automaticDownloads": { "type": "boolean", "default": false },
+        "channel": { "enum": ["stable", "next"], "default": "stable" }
+      },
+      "additionalProperties": true
+    },
+    "export": {
+      "type": "object",
+      "required": ["includeSecrets"],
+      "properties": { "includeSecrets": { "const": false } },
+      "additionalProperties": true
+    },
+    "display": {
+      "type": "object",
+      "required": ["privacyPreset"],
+      "properties": { "privacyPreset": { "type": "boolean", "default": false } },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "translationProvider": {
+      "type": "object",
+      "required": ["enabled", "providerId", "secretRef"],
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "providerId": {
+          "enum": [
+            null, "caiyun_v1", "deepl_free", "deepl_pro", "google_cloud_v2", "google_web", "local_ct2",
+            "microsoft_v3", "telegram", "yandex_cloud_v2"
+          ]
+        },
+        "secretRef": {
+          "description": "Opaque alias into a platform OS secret store, never a secret value.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": true
+    },
+    "provider": {
+      "type": "object",
+      "required": ["enabled", "providerId", "secretRef"],
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "providerId": { "type": ["string", "null"] },
+        "secretRef": {
+          "description": "Opaque alias into a platform OS secret store, never a secret value.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

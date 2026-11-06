@@ -1532,6 +1532,7 @@ public class ViewPagerFixed extends FrameLayout {
         private final ArrayList<Tab> tabs = new ArrayList<>();
 
         private boolean isEditing;
+        private boolean unigramLocalEditMode;
         private long lastEditingAnimationTime;
         private boolean editingForwardAnimation;
         private float editingAnimationProgress;
@@ -2284,11 +2285,13 @@ public class ViewPagerFixed extends FrameLayout {
         }
 
         public void setIsEditing(boolean value) {
+            if (value && !isEditing) unigramLocalEditMode = org.unigram.android.settings.UnigramChatFolders.enabled(UserConfig.selectedAccount);
             isEditing = value;
             editingForwardAnimation = true;
             listView.invalidateViews();
             invalidate();
             if (!isEditing && orderChanged) {
+                if (unigramLocalEditMode != org.unigram.android.settings.UnigramChatFolders.enabled(UserConfig.selectedAccount)) { orderChanged = false; return; }
                 MessagesStorage.getInstance(UserConfig.selectedAccount).saveDialogFiltersOrder();
                 TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
                 ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).dialogFilters;
@@ -2296,7 +2299,7 @@ public class ViewPagerFixed extends FrameLayout {
                     MessagesController.DialogFilter filter = filters.get(a);
                     req.order.add(filters.get(a).id);
                 }
-                ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
+                if (!org.unigram.android.settings.UnigramChatFolders.enabled(UserConfig.selectedAccount)) ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
 
                 });
                 orderChanged = false;

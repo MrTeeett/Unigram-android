@@ -1,0 +1,163 @@
+schema_version: 1
+id: translation-providers
+title: NagramX-Privacy translator with native client integration
+catalog_ids:
+  - F-AI-001
+  - F-AI-002
+platforms:
+  - android
+owners:
+  - android-translation
+  - android-security
+namespace:
+  value: org.nx
+  status: temporary
+  decision: D-001
+owned_paths:
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/utils/SecureEndpoint.kt
+  - .fork/features/translation-providers.yml
+  - .fork/docs/translation-dependency.md
+  - .fork/donor-translation.json
+  - .fork/gradle/translation.gradle
+  - .fork/tests/test_translation_providers.py
+  - .fork/tools/check_translator_archive.py
+  - .fork/translation/COPYING
+  - .fork/translation/README.md
+  - .fork/translation/translator-consumer-rules.pro
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramTranslationSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramArticleTranslation.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramDonorTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramInputTranslation.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramRichTranslation.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramTranslationBridge.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramTranslationError.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramTranslationMenu.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramTranslationMessages.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/UnigramTranslationRequest.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/NaConfig.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/NekoConfig.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/config/ConfigItem.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/helpers/MessageHelper.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/LlmConfig.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/net/OpenAICompatClient.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/preset/PresetRegistry.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/ui/EditTextFactory.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/utils/ModelUtil.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/llm/utils/UrlNormalizer.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/parts/MessageTrans.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/CustomElementHandler.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/HTMLKeeper.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/HTMLTagAttributesHandler.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/TransUtils.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/Translator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/DeepLTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/GoogleAppTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/GoogleCloudTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/GoogleTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/LLMTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/LingoTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/MicrosoftTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/RealMicrosoftTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/TelegramAPITranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/TranSmartTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/YandexTranslator.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/fallback/DeepLTranslatorNeko.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/fallback/GoogleTranslatorNeko.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/translate/source/raw/BingTranslatorRaw.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/ui/PopupBuilder.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/utils/AlertUtil.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/utils/AppScope.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/utils/HttpClient.kt
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/utils/Langs.kt
+  - TMessagesProj/src/main/res/values-es-rES/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-fa-rIR/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-in-rID/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-it-rIT/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-ja-rJP/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-ko/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-pl-rPL/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-pt-rBR/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-ru/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-tr-rTR/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-uk-rUA/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-vi-rVN/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-zh-rCN/unigram_translation.xml
+  - TMessagesProj/src/main/res/values-zh-rTW/unigram_translation.xml
+  - TMessagesProj/src/main/res/values/unigram_translation.xml
+  - TMessagesProj/src/main/res/values/unigram_translation_ids.xml
+integration_paths:
+  - TMessagesProj/build.gradle
+  - TMessagesProj/src/main/java/org/unigram/android/network/UnigramNetworkGateway.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/RichMessageLayout.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/TranslateController.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+  - TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessagePoll.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert2.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert3.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateButton.java
+  - TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
+hooks:
+  - telegram-api-gradle-config
+  - translation-alert2-provider-boundary
+  - translation-controller-routing-boundary
+  - translation-chat-text-context-action
+  - translation-account-grant-cleanup
+  - translation-alert3-auto-consent
+  - translation-button-auto-controls
+  - translation-message-rendering
+  - translation-rich-message-rendering
+  - translation-transient-model-fields
+  - translation-instant-view
+  - translation-poll-rendering
+  - translation-compose-menu
+  - translation-selected-input
+  - translation-article-action
+external_endpoints:
+  - https://translate-pa.googleapis.com/v1/translate
+  - https://translate.google.com/translate_a/single
+  - https://translation.googleapis.com/language/translate/v2
+  - https://translate.yandex.net/api/v1/tr.json/translate
+  - https://api.interpreter.caiyunai.com/v1/translator
+  - https://www.bing.com/translator
+  - https://www.bing.com/ttranslatev3
+  - https://api.cognitive.microsofttranslator.com/translate
+  - https://api-free.deepl.com/v2/translate
+  - https://api.deepl.com/v2/translate
+  - https://oneshot.kef.free.deepl.com/v1/translate
+  - https://transmart.qq.com/api/imt
+  - User-configured AI endpoint and donor AI presets
+dependencies:
+  - repository: nx-shared
+    commit: de1bc1313ac189d35da8285d1a19629402d96856
+  - feature: unigram-foundation
+  - feature: secret-storage
+  - feature: network-policy
+  - feature: connection-ledger
+  - feature: unigram-settings
+upstream_touch_budget:
+  max_files: 15
+  max_hunks: 273
+  max_added_lines: 1192
+acceptance_tests:
+  - id: translation-donor-regression
+    kind: static
+    command: python3 .fork/tests/test_translation_providers.py
+  - id: translation-donor-ui
+    kind: manual
+    requirement: Use the donor provider order, settings sections, defaults, conditional fields and localized labels. Exercise manual, automatic, selected input, multi-message, poll, rich-message and Instant View translation.
+  - id: translation-donor-lifetime
+    kind: unit
+    requirement: Provider changes invalidate cached output; canceled, edited or detached requests cannot overwrite later content or deliver into another account or dialog.
+  - id: translation-donor-protocols
+    kind: unit
+    requirement: Verify the pinned donor request and response formats, formatting preservation, fallback behavior and AI optional-parameter compatibility using offline fixtures.
+  - id: translation-donor-build
+    kind: build
+    requirement: Compile and package under a verified process-tree MemoryMax=4G and MemorySwapMax=0. The user authorized at most four concurrent build jobs.

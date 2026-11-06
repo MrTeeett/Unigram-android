@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -1019,7 +1021,7 @@ public class MediaDataController extends BaseController {
                     }
                 });
             }
-            maxCount = getMessagesController().maxRecentStickersCount;
+            maxCount = Math.min(getMessagesController().maxRecentStickersCount, UnigramChatSettings.integer("maxRecentStickerCount"));
         }
         if (recentStickers[type].size() > maxCount || remove) {
             TLRPC.Document old = remove ? document : recentStickers[type].remove(recentStickers[type].size() - 1);
@@ -2094,7 +2096,7 @@ public class MediaDataController extends BaseController {
                         } else if (type == TYPE_FAVE) {
                             maxCount = getMessagesController().maxFaveStickersCount;
                         } else {
-                            maxCount = getMessagesController().maxRecentStickersCount;
+                            maxCount = Math.min(getMessagesController().maxRecentStickersCount, UnigramChatSettings.integer("maxRecentStickerCount"));
                         }
                     }
                     database.beginTransaction();
@@ -2269,7 +2271,7 @@ public class MediaDataController extends BaseController {
     }
 
     public void loadFeaturedStickers(boolean emoji, boolean cache) {
-        if (loadingFeaturedStickers[emoji ? 1 : 0]) {
+        if (loadingFeaturedStickers[emoji ? 1 : 0] || UnigramChatSettings.bool("DisableTrending")) {
             return;
         }
         loadingFeaturedStickers[emoji ? 1 : 0] = true;
@@ -7365,7 +7367,7 @@ public class MediaDataController extends BaseController {
     }
 
     public ArrayList<TLRPC.MessageEntity> getEntities(CharSequence[] message, boolean allowStrike) {
-        return getEntities(message, allowStrike, true);
+        return getEntities(message, allowStrike, !UnigramChatSettings.bool("DisableMarkdown"));
     }
 
     public ArrayList<TLRPC.MessageEntity> getEntities(CharSequence[] message, boolean allowStrike, boolean parseMarkdown) {

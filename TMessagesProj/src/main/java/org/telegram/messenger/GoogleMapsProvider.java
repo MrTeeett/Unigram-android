@@ -83,7 +83,7 @@ public class GoogleMapsProvider implements IMapsProvider {
     }
 
     @Override
-    public IMarkerOptions onCreateMarkerOptions() {
+    public IMarkerOptions onCreateMarkerOptions(IMapView imapView) {
         return new GoogleMarkerOptions();
     }
 
@@ -306,7 +306,7 @@ public class GoogleMapsProvider implements IMapsProvider {
             }
 
             @Override
-            public void setIcon(int resId) {
+            public void setIcon(android.content.res.Resources resources, int resId) {
                 marker.setIcon(BitmapDescriptorFactory.fromResource(resId));
             }
 
@@ -459,13 +459,13 @@ public class GoogleMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public IMarkerOptions icon(Bitmap bitmap) {
+        public IMarkerOptions icon(android.content.res.Resources resources, Bitmap bitmap) {
             markerOptions.icon(BitmapDescriptorFactory.fromBitmap(bitmap));
             return this;
         }
 
         @Override
-        public IMarkerOptions icon(int resId) {
+        public IMarkerOptions icon(android.content.res.Resources resources, int resId) {
             markerOptions.icon(BitmapDescriptorFactory.fromResource(resId));
             return this;
         }
@@ -588,6 +588,9 @@ public class GoogleMapsProvider implements IMapsProvider {
         @Override
         public void getMapAsync(Consumer<IMap> callback) {
             mapView.getMapAsync(googleMap -> {
+                if (org.unigram.android.settings.UnigramGeneralHooks.fixDriftingForGoogleMaps()) {
+                    googleMap.setLocationSource(new org.unigram.android.settings.location.NekoLocationSource(mapView.getContext()));
+                }
                 callback.accept(new GoogleMapImpl(googleMap));
                 findGlSurfaceView(mapView);
             });

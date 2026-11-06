@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -68,12 +70,14 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
     private static final int ACTION_DELETE_ALL = 1;
     private static final int ACTION_DELETE_ALL_REACTIONS = 3;
     private static final int ACTION_BAN = 2;
+    private static final int ACTION_COMMON_GROUPS = 4;
 
     private boolean monoforum;
     private Action report;
     private Action deleteAll;
     private Action deleteAllReactions;
     private Action banOrRestrict;
+    private Action commonGroups;
 
     private boolean[] banFilter;
     private boolean[] restrictFilter;
@@ -227,6 +231,8 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 } else {
                     title = isExpandable() ? getString(R.string.DeleteBanUsers) : formatString(R.string.DeleteBan, name);
                 }
+            } else if (type == ACTION_COMMON_GROUPS) {
+                title = UnigramChatSettings.localized(UnigramChatSettings.metadata("DoActionsInCommonGroups").optJSONObject("title"));
             }
         }
 
@@ -265,6 +271,10 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 }
             }
             return false;
+        }
+
+        boolean selected(int index) {
+            return index < totalCount && checks[index] && (filter == null || filter[index]);
         }
 
         void toggleAllChecks() {
@@ -417,16 +427,21 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
         final SharedPreferences prefs = MessagesController.getInstance(currentAccount).getMainSettings();
 
         report = new Action(ACTION_REPORT, actionParticipants);
-//        if (prefs.getBoolean("delete_report", false)) {
-//            report.setAllChecks(true, false);
-//        }
+        if (UnigramChatSettings.bool("DeleteReportSpam")) {
+            report.setAllChecks(true, false);
+        }
         deleteAll = new Action(ACTION_DELETE_ALL, actionParticipants);
         deleteAllReactions = new Action(ACTION_DELETE_ALL_REACTIONS, actionParticipants);
+        commonGroups = new Action(ACTION_COMMON_GROUPS, actionParticipants);
+        boolean[] commonFilter = new boolean[actionParticipants.size()];
+        for (int i = 0; i < commonFilter.length; i++) commonFilter[i] = actionParticipants.get(i) instanceof TLRPC.User;
+        commonGroups.setFilter(commonFilter);
+        if (commonGroups.totalCount > 0 && UnigramChatSettings.bool("DoActionsInCommonGroups")) commonGroups.setAllChecks(true, false);
         isSingleUsersMode = actionParticipants.size() == 1;
-//        if (prefs.getBoolean("delete_deleteAll", false)) {
-//            deleteAll.setAllChecks(true, false);
-//            onDeleteAllChanged();
-//        }
+        if (UnigramChatSettings.bool("DeleteAll")) {
+            deleteAll.setAllChecks(true, false);
+            onDeleteAllChanged();
+        }
 
         monoforum = ChatObject.isMonoForum(inChat);
 
@@ -485,9 +500,9 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
             banOrRestrict = new Action(ACTION_BAN, new ArrayList<>(0));
         }
 
-//        if (banOrRestrict != null && !restrict && prefs.getBoolean("delete_ban", false)) {
-//            banOrRestrict.setAllChecks(true, false);
-//        }
+        if (banOrRestrict != null && !restrict && UnigramChatSettings.bool("DeleteBanUsers")) {
+            banOrRestrict.setAllChecks(true, false);
+        }
 
         adapter.update(false);
         actionBar.setTitle(getTitle());
@@ -774,6 +789,7 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
             fillAction(items, deleteAllReactions);
         }
         fillAction(items, banOrRestrict);
+        if (!isReactionOnlyMode && !monoforum) fillAction(items, commonGroups);
 
         boolean needGap = true;
         if (!monoforum && banOrRestrict.isPresent()) {
@@ -966,6 +982,8 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 onDeleteAllChanged();
             } else if (action == ACTION_BAN) {
                 banOrRestrict.toggleCheck(index);
+            } else if (action == ACTION_COMMON_GROUPS) {
+                commonGroups.toggleCheck(index);
             }
         } else if (item.viewType == VIEW_TYPE_USER_GROUP_CHECKBOX || item.viewType == VIEW_TYPE_ROUND_CHECKBOX) {
             if (item.id == ACTION_REPORT) {
@@ -978,6 +996,8 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 onDeleteAllChanged();
             } else if (item.id == ACTION_BAN) {
                 banOrRestrict.toggleAllChecks();
+            } else if (item.id == ACTION_COMMON_GROUPS) {
+                commonGroups.toggleAllChecks();
             } else if (item.viewType == VIEW_TYPE_ROUND_CHECKBOX) {
                 if (item.locked) {
                     new AlertDialog.Builder(getContext())
@@ -1229,6 +1249,82 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
         }
     }
 
+    private void applyCommonGroupActions() {
+        if (isReactionOnlyMode || monoforum) return;
+        final long accountUserId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+        commonGroups.forEachSelected((participant, index) -> {
+            if (!(participant instanceof TLRPC.User)) return;
+            final boolean ban = banOrRestrict.selected(index);
+            final boolean delete = isSingleUsersMode ? restrictUserDeleteAllMessages : deleteAll.selected(index);
+            if (ban || delete) applyCommonGroupPage((TLRPC.User) participant, ban, delete, accountUserId, 0, new java.util.HashSet<>());
+        });
+    }
+
+    private void applyCommonGroupPage(TLRPC.User user, boolean ban, boolean delete, long accountUserId, long after, java.util.HashSet<Long> seen) {
+        final org.telegram.messenger.UserConfig config = org.telegram.messenger.UserConfig.getInstance(currentAccount);
+        if (!config.isClientActivated() || config.getClientUserId() != accountUserId) return;
+        final MessagesController controller = MessagesController.getInstance(currentAccount);
+        TLRPC.TL_messages_getCommonChats request = new TLRPC.TL_messages_getCommonChats();
+        request.user_id = controller.getInputUser(user);
+        if (request.user_id instanceof TLRPC.TL_inputUserEmpty) return;
+        request.limit = 100;
+        request.max_id = after;
+        ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!config.isClientActivated() || config.getClientUserId() != accountUserId) return;
+            if (error != null || !(response instanceof TLRPC.messages_Chats)) {
+                if (getBaseFragment() != null && getBaseFragment().getParentActivity() != null) {
+                    BulletinFactory.of(getBaseFragment()).createSimpleBulletin(R.raw.error,
+                            UnigramChatSettings.russian() ? "Не удалось загрузить общие группы" : "Could not load common groups").show();
+                }
+                return;
+            }
+            ArrayList<TLRPC.Chat> chats = ((TLRPC.messages_Chats) response).chats;
+            controller.putChats(chats, false);
+            int newChats = 0;
+            for (TLRPC.Chat chat : chats) {
+                if (!seen.add(chat.id)) continue;
+                ++newChats;
+                if (chat.id == inChat.id || chat.left || chat.kicked || !chat.megagroup) continue;
+                if (ban && ChatObject.canBlockUsers(chat)) {
+                    if (restrict) {
+                        restrictInCommonGroup(chat, user, accountUserId);
+                    } else {
+                        controller.deleteParticipantFromChat(chat.id, user, null, false, false);
+                    }
+                }
+                if (delete && ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_DELETE_MESSAGES)) {
+                    controller.deleteUserChannelHistory(chat, user, null, 0);
+                }
+            }
+            if (chats.size() == request.limit && newChats > 0) {
+                long last = chats.get(chats.size() - 1).id;
+                if (last != after) applyCommonGroupPage(user, ban, delete, accountUserId, last, seen);
+            }
+        }));
+    }
+
+    private void restrictInCommonGroup(TLRPC.Chat chat, TLRPC.User user, long accountUserId) {
+        final MessagesController controller = MessagesController.getInstance(currentAccount);
+        TLRPC.TL_channels_getParticipant request = new TLRPC.TL_channels_getParticipant();
+        request.channel = controller.getInputChannel(chat);
+        request.participant = controller.getInputPeer(user.id);
+        ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            final org.telegram.messenger.UserConfig config = org.telegram.messenger.UserConfig.getInstance(currentAccount);
+            if (!config.isClientActivated() || config.getClientUserId() != accountUserId) return;
+            if (error != null || !(response instanceof TLRPC.TL_channels_channelParticipant)) return;
+            final TLRPC.Chat current = controller.getChat(chat.id);
+            if (current == null || current.left || current.kicked
+                    || !ChatObject.canUserDoAdminAction(current, ChatObject.ACTION_BLOCK_USERS)) return;
+            final TLRPC.ChannelParticipant participant = ((TLRPC.TL_channels_channelParticipant) response).participant;
+            if (participant instanceof TLRPC.TL_channelParticipantCreator
+                    || participant instanceof TLRPC.TL_channelParticipantAdmin) return;
+            final TLRPC.TL_chatBannedRights rights = bannedRightsOr(bannedRights, participant.banned_rights);
+            if (rights != null) {
+                controller.setParticipantBannedRole(chat.id, user, null, rights, false, getBaseFragment());
+            }
+        }));
+    }
+
     private void savePreferences() {
         final SharedPreferences.Editor e = MessagesController.getInstance(currentAccount).getMainSettings().edit();
         e.putBoolean("delete_report", report.areAllSelected());
@@ -1290,6 +1386,7 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
         }
 
         performDelete();
+        applyCommonGroupActions();
     }
 
     @Override

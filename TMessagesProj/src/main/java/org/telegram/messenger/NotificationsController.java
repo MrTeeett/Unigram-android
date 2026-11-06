@@ -3716,7 +3716,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 icon = IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.book_group);
             }
-            if (supportsBubble) {
+            if (supportsBubble && !org.unigram.android.settings.UnigramGeneralSettings.bool("disableNotificationBubbles")) {
                 NotificationCompat.BubbleMetadata.Builder bubbleBuilder =
                         new NotificationCompat.BubbleMetadata.Builder(
                                 PendingIntent.getActivity(ApplicationLoader.applicationContext, 0, intent, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT),
@@ -4654,7 +4654,7 @@ public class NotificationsController extends BaseController implements Notificat
             PendingIntent contentIntent = PendingIntent.getActivity(ApplicationLoader.applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
 
             mBuilder.setContentTitle(name)
-                    .setSmallIcon(R.drawable.notification)
+                    .setSmallIcon(getNotificationIconResId())
                     .setAutoCancel(true)
                     .setNumber(total_unread_count)
                     .setContentIntent(contentIntent)
@@ -5657,7 +5657,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(ApplicationLoader.applicationContext)
                     .setContentTitle(name)
-                    .setSmallIcon(R.drawable.notification)
+                    .setSmallIcon(getNotificationIconResId())
                     .setContentText(text.toString())
                     .setAutoCancel(true)
                     .setNumber(dialogKey.story ? storyPushMessages.size() : messageObjects.size())
@@ -6495,4 +6495,20 @@ public class NotificationsController extends BaseController implements Notificat
             return chat.title;
         }
     }
+    private int getNotificationIconResId() {
+        int notificationIconConfigValue = org.unigram.android.settings.UnigramGeneralSettings.integer("NotificationIcon");
+        switch (notificationIconConfigValue) {
+            case 0:
+                return R.drawable.notification;
+            case 1:
+                return R.drawable.nagramx_notification;
+            case 2:
+                return R.drawable.nagram_notification;
+            case 3:
+                return R.drawable.neko_notification;
+        }
+
+        return R.drawable.notification;
+    }
+
 }

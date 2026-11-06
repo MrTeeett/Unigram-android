@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.ImageLoader.getHttpUrlExtension;
 
 import android.graphics.Bitmap;
@@ -449,7 +451,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         }
                     }
                 }
-                if (vectorImageMarkup == null && animationEnabled && MessagesController.getInstance(currentAccount).isPremiumUser(user) && user.photo.has_video && LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS)) {
+                if (UnigramChatSettings.bool("PremiumItemVideoAvatar") && vectorImageMarkup == null && animationEnabled && (user.premium || org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.ANIMATED_AVATARS)) && user.photo.has_video && LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS)) {
                     final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(user.id);
                     if (userFull == null) {
                         MessagesController.getInstance(currentAccount).loadFullUser(user, currentGuid, false);

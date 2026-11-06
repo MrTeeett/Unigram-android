@@ -684,7 +684,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                 currentMenuVisible.dismiss();
                 currentMenuVisible = null;
             }
-            final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium();
+            final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium()
+                    && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR);
             final BlockRow row = listView.findFocusedRow();
             final ItemOptions o = ItemOptions.makeOptions(RichEditor.this, v, true).dontFocus();
             final ItemOptions headers = o.makeSwipeback();
@@ -1383,7 +1384,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         if (edit == null) return;
         final TL_iv.RichMessage rich = edit.extractRichMessage();
         if (rich == null || rich.blocks.isEmpty()) return;
-        new AIEditorAlert(getContext(), getResourceProvider())
+        new AIEditorAlert(getContext(), currentAccount, getResourceProvider())
             .setText(rich)
             .setOnUseRich(edit::replaceWith)
             .show();
@@ -1920,7 +1921,24 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private void updateSendButtonLock() {
         if (sendButton == null) return;
-        sendButton.setLocked(isSendLocked());
+        sendButton.setLocked(isSendLocked() && !shouldAutoConvert());
+    }
+
+    private boolean shouldAutoConvert() {
+        return org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount)
+                .autoConvert(UserConfig.getInstance(currentAccount).isPremium())
+                && org.unigram.android.settings.UnigramMessageFormatting.canConvert(listView.rows);
+    }
+
+    private boolean prepareSimpleSend() {
+        if (!isSendLocked()) return true;
+        if (!shouldAutoConvert()) {
+            showConversionSheet();
+            return false;
+        }
+        if (listView.hasPendingUploads() || !listView.isWithinLimits()) return false;
+        listView.convertToSimple();
+        return !isSendLocked();
     }
 
     private void showConversionSheet() {
@@ -1970,10 +1988,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void sendMessage() {
-        if (isSendLocked()) {
-            showConversionSheet();
-            return;
-        }
+        if (!prepareSimpleSend()) return;
         if (isInScheduleMode()) {
             AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), chatActivity.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
                 @Override
@@ -1987,10 +2002,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void sendMessage(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-        if (isSendLocked()) {
-            showConversionSheet();
-            return;
-        }
+        if (!prepareSimpleSend()) return;
         if (chatActivity == null) return;
         if (!listView.hasAnyText()) return;
         if (listView.hasPendingUploads()) return;
@@ -2538,7 +2550,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void updatePremiumButtons() {
-        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium();
+        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium()
+                    && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR);
         for (Button b : premiumButtons) {
             b.setPremiumLocked(premiumLock);
         }

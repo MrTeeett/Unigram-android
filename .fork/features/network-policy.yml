@@ -1,0 +1,36 @@
+schema_version: 1
+id: network-policy
+title: Android adapter for the shared fail-closed network policy
+catalog_ids:
+  - F-PRIV-002
+platforms:
+  - android
+owners:
+  - android-privacy
+namespace:
+  value: org.nx
+  status: temporary
+  decision: D-001
+owned_paths:
+  - .fork/features/network-policy.yml
+  - .fork/tests/test_network_policy.py
+  - TMessagesProj/src/main/java/org/unigram/android/network/UnigramNetworkGateway.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/unigram/android/privacy/UnigramPrivacyPolicy.java
+hooks: []
+external_endpoints: []
+dependencies:
+  - repository: nx-shared
+    commit: de1bc1313ac189d35da8285d1a19629402d96856
+  - feature: unigram-foundation
+  - feature: connection-ledger
+acceptance_tests:
+  - id: network-policy-static-regression
+    kind: static
+    command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .fork/tests -v
+  - id: network-policy-golden-parity
+    kind: golden
+    requirement: The imported evaluator remains byte-locked to the shared commit and its embedded vector digest matches the shared network-policy vectors.
+  - id: telegram-core-runtime-smoke
+    kind: instrumentation
+    requirement: Telegram bootstrap and MTProto remain allowed on valid selected routes while optional telemetry remains denied.

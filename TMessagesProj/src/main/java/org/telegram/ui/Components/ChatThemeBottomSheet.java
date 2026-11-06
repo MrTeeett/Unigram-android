@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.security.UnigramProfileFiles;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -80,8 +82,7 @@ import org.telegram.ui.ThemePreviewActivity;
 import org.telegram.ui.WallpapersListActivity;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -1257,7 +1258,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
             }
             boolean finished = false;
             File file = new File(themeInfo.pathToFile);
-            try (FileInputStream stream = new FileInputStream(file)) {
+            try (UnigramProfileFiles.Input stream = UnigramProfileFiles.input(file)) {
                 int currentPosition = 0;
                 int idx;
                 int read;
@@ -1366,7 +1367,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
                     if (finished || previousPosition == currentPosition) {
                         break;
                     }
-                    stream.getChannel().position(currentPosition);
+                    stream.position(currentPosition);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
@@ -1465,11 +1466,12 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
                             path = entry.path;
                         }
                         if (path != null) {
-                            File currentWallpaperPath = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.random.nextInt() + ".jpg");
+                            File currentWallpaperPath = new File(ApplicationLoader.getFilesDirFixed(), "unigram-wallpaper-preview-" + Utilities.random.nextInt() + ".jpg");
                             Point screenSize = AndroidUtilities.getRealScreenSize();
                             Bitmap bitmap = ImageLoader.loadBitmap(path, null, screenSize.x, screenSize.y, true);
-                            FileOutputStream stream = new FileOutputStream(currentWallpaperPath);
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                            try (OutputStream stream = org.unigram.android.security.UnigramProfileFiles.output(currentWallpaperPath)) {
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                            }
 
                             ThemePreviewActivity themePreviewActivity = new ThemePreviewActivity(new WallpapersListActivity.FileWallpaper("", currentWallpaperPath, currentWallpaperPath), bitmap) {
                                 @Override
@@ -1559,11 +1561,12 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
                             path = entry.path;
                         }
                         if (path != null) {
-                            File currentWallpaperPath = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.random.nextInt() + ".jpg");
+                            File currentWallpaperPath = new File(ApplicationLoader.getFilesDirFixed(), "unigram-wallpaper-preview-" + Utilities.random.nextInt() + ".jpg");
                             Point screenSize = AndroidUtilities.getRealScreenSize();
                             Bitmap bitmap = ImageLoader.loadBitmap(path, null, screenSize.x, screenSize.y, true);
-                            FileOutputStream stream = new FileOutputStream(currentWallpaperPath);
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                            try (OutputStream stream = org.unigram.android.security.UnigramProfileFiles.output(currentWallpaperPath)) {
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                            }
 
                             ThemePreviewActivity themePreviewActivity = new ThemePreviewActivity(new WallpapersListActivity.FileWallpaper("", currentWallpaperPath, currentWallpaperPath), bitmap) {
                                 @Override

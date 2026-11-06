@@ -1,0 +1,4331 @@
+schema_version: 1
+platform: android
+hooks:
+  - id: unigram-launcher-icon-bulletin
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AppIconBulletinLayout.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Render the shared Unigram vector layers in icon-change notifications on all supported Android versions.
+    anchor: LauncherIconController.getDrawable
+    budget:
+      max_hunks: 2
+      max_added_lines: 1
+    acceptance:
+      - unigram-launcher-icon-previews
+      - unigram-launcher-icon-picker-runtime
+  - id: unigram-launcher-icon-premium-preview
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/PremiumAppIconsPreviewView.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Render the same Unigram vector layers in Premium previews while supporting Android 6.
+    anchor: LauncherIconController.getDrawable
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-launcher-icon-previews
+      - unigram-launcher-icon-picker-runtime
+  - id: unigram-launcher-icon-previews
+    path: TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Show Sky, Peach and Twilight beside all six original Telegram choices, preserving the active alias and Android 6 vector support.
+    anchor: unigram_icon_1_background
+    budget:
+      max_hunks: 3
+      max_added_lines: 16
+    acceptance:
+      - unigram-launcher-icon-previews
+      - unigram-launcher-icon-picker-runtime
+  - id: unigram-animated-text-latest-request
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedTextView.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Keep the latest requested title when connection states change during an animation; preserve queued direction and reentrant text updates.
+    anchor: A new text request supersedes pending text
+    budget:
+      max_hunks: 6
+      max_added_lines: 24
+    acceptance:
+      - animated-text-queue-regression
+      - animated-connection-title-runtime
+  - id: unigram-xray-qr-scanner
+    path: TMessagesProj/src/main/java/org/telegram/ui/CameraScanActivity.java
+    features:
+      - embedded-xray
+    owner: android-network
+    purpose: Native QR import camera/gallery lifecycle and unfiltered proxy QR payload decoding.
+    anchor: pauseImportScanner
+    budget:
+      max_hunks: 14
+      max_added_lines: 136
+    acceptance:
+      - xray-runtime
+  - id: unigram-xray-native-proxy-list
+    path: TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java
+    features:
+      - embedded-xray
+    owner: android-network
+    purpose: Extend Telegram native proxy rows, selection, connection mode and menus with in-process Xray subscriptions; preserve manual disable and scroll position.
+    anchor: UnigramXrayUi
+    budget:
+      max_hunks: 41
+      max_added_lines: 193
+    acceptance:
+      - xray-runtime
+  - id: unigram-xray-webview-route
+    path: TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java
+    features:
+      - embedded-xray
+    owner: android-network
+    purpose: Route app WebView navigation through the common in-process Xray proxy, scope proxy authentication and preserve deferred navigation cancellation.
+    anchor: org.unigram.android.proxy.UnigramXrayWebViews
+    budget:
+      max_hunks: 20
+      max_added_lines: 45
+    acceptance:
+      - xray-runtime
+  - id: unigram-general-frame-scheduler
+    path: TMessagesProj/src/main/java/org/telegram/messenger/utils/Choreographer60FpsContent.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Schedule animation callbacks only while subscribers or invalidations are pending; preserve reentrant callbacks, cancellation and restart after idle.
+    anchor: updateScheduling
+    budget:
+      max_hunks: 32
+      max_added_lines: 131
+    acceptance:
+      - frame-scheduler-host-regression
+      - frame-scheduler-runtime
+  - id: telegram-api-gradle-config
+    path: TMessagesProj/build.gradle
+    features:
+      - build-diagnostics
+      - device-profile
+      - local-transcription
+      - telegram-api-credentials
+      - translation-providers
+      - general-settings
+      - settings-sync
+      - embedded-xray
+    owner: android-foundation
+    purpose: Supply validated credentials to all Android library variants without sample defaults; port the NagramX General setting at the native runtime boundary. Package the local Whisper JNI library and retain its native entry points. Protect profile startup and storage with the OS device key. Correct inherited build warnings without disabling diagnostics. Pin SSH wizard dependencies and package their license notices. Propagate precise optional dependency rules to APK consumers. Integrate the single-process app-only Xray lifecycle and preserve its verified runtime in app packages.
+    anchor: .fork/gradle/telegram-api.gradle
+    budget:
+      max_hunks: 22
+      max_added_lines: 64
+    acceptance:
+      - xray-runtime
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+      - local-transcription-static
+      - translation-donor-regression
+      - general-settings-static-regression
+      - settings-server-runtime
+  - id: unigram-general-messenger-androidutilities
+    path: TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+    features:
+      - device-profile
+      - general-settings
+      - chat-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary. Preserve authenticated private profile file reads and writes.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 8
+      max_added_lines: 21
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-general-messenger-contactscontroller
+    path: TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 16
+      max_added_lines: 25
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-messenger-downloadcontroller
+    path: TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-messenger-localecontroller
+    path: TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 2
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-messenger-messagescontroller
+    path: TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+    features:
+      - message-history
+      - general-settings
+      - ghost-mode
+      - local-premium
+    owner: android-privacy
+    purpose: Adapt Nagram preferences and preserve encrypted message history; upstream no longer creates device app logs here. Bind content-read requests to their chat and keep local unread state when ghost reads are blocked. Also resolve account-local Premium presentation and editor behavior.
+    anchor: org.unigram.android.history.UnigramMessageHistory
+    budget:
+      max_hunks: 37
+      max_added_lines: 163
+    acceptance:
+      - message-history-archive
+      - message-history-runtime
+      - general-settings-static-regression
+      - ghost-mode-requests
+      - local-premium-runtime
+  - id: unigram-general-messenger-messagesstorage
+    path: TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+    features:
+      - device-profile
+      - message-history
+      - general-settings
+      - local-premium
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary. Count local folder unread state on the storage queue without adding local filters to server persistence. Preserve account-scoped encrypted message history and connect its native actions. Protect profile startup and storage with the OS device key.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 26
+      max_added_lines: 59
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+      - message-history-archive
+      - message-history-runtime
+      - general-settings-static-regression
+      - local-premium-runtime
+  - id: unigram-general-messenger-notificationscontroller
+    path: TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 4
+      max_added_lines: 19
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tgnet-connectionsmanager
+    path: TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+    features:
+      - device-profile
+      - general-settings
+      - ghost-mode
+    owner: android-settings
+    purpose: Adapt Nagram preferences and protect profile startup. Enforce ghost privacy before native send and complete suppressed requests through the existing typed callback decoder.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 21
+      max_added_lines: 137
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+      - general-settings-static-regression
+      - ghost-mode-requests
+  - id: unigram-general-ui-actionbar-theme
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+    features:
+      - device-profile
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary. Preserve authenticated private profile file reads and writes.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 42
+      max_added_lines: 55
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - general-settings-static-regression
+  - id: unigram-general-ui-cells-dialogcell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+    features:
+      - general-settings
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Adapt general preferences and delegate chat-list presence colors and refresh to Unigram modules.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 9
+      max_added_lines: 15
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-general-ui-components-seekbarview
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarView.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 15
+      max_added_lines: 122
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-components-sharedmedialayout
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 1
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-components-switch
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Switch.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 8
+      max_added_lines: 234
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-components-videoplayer
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 3
+      max_added_lines: 3
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-components-blur3-drawable-blurredbackgrounddrawable
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-components-glass-glasstabview
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 3
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-dialogsactivity
+    path: TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+    features:
+      - general-settings
+      - chat-settings
+      - ghost-mode
+      - local-premium
+    owner: android-settings
+    purpose: Adapt Nagram preferences and expose account ghost status and a quick switch in the native header/menu. Refresh through the existing observer group. Also resolve account-local Premium presentation and editor behavior.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 50
+      max_added_lines: 108
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+      - ghost-mode-runtime
+      - local-premium-runtime
+  - id: unigram-general-ui-maintabsactivity
+    path: TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 4
+      max_added_lines: 9
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-ui-profileactivity
+    path: TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+    features:
+      - general-settings
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary. Also resolve account-local Premium presentation and editor behavior.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 22
+      max_added_lines: 30
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-settings-main-entry
+    path: TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+    features:
+      - branding
+      - general-settings
+      - unigram-settings
+    owner: android-settings
+    purpose: Adapt Nagram general preferences at the existing native behavior boundary; add the single Unigram entry to Telegram's main settings list.
+    anchor: UnigramSettingsActivity.addMainEntry
+    budget:
+      max_hunks: 6
+      max_added_lines: 12
+    acceptance:
+      - unigram-branding-assets
+      - general-settings-static-regression
+      - unigram-settings-static-regression
+      - unigram-settings-runtime-smoke
+  - id: unigram-general-ui-stories-dialogstoriescell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+    features:
+      - general-settings
+      - chat-settings
+      - ghost-mode
+    owner: android-settings
+    purpose: Render the supplied dialog title and the account ghost badge in the collapsed stories header while preserving story and connection overlays and emoji status when ghost mode is off.
+    anchor: setDialogTitle
+    budget:
+      max_hunks: 13
+      max_added_lines: 40
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+      - ghost-mode-runtime
+  - id: telegram-auth-send-code-errors
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java
+    features:
+      - telegram-api-credentials
+    owner: android-foundation
+    purpose: Display sendCode failures through the existing localized code-request error handler instead of silently returning to phone input.
+    anchor: request instanceof TLRPC.TL_auth_sendCode
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - telegram-auth-error-feedback
+  - id: telegram-api-build-vars
+    path: TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+    features:
+      - telegram-api-credentials
+    owner: android-foundation
+    purpose: Use generated API credentials at existing Telegram authorization call sites.
+    anchor: BuildConfig.APP_HASH
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - telegram-api-build-config-generation
+  - id: telegram-api-build-guide
+    path: README.md
+    features:
+      - telegram-api-credentials
+      - branding
+    owner: android-foundation
+    purpose: Present Unigram Android and document source builds with the application's own Telegram credentials.
+    anchor: .fork/docs/telegram-api.md
+    budget:
+      max_hunks: 10
+      max_added_lines: 37
+    acceptance:
+      - upstream-touch-budget
+  - id: unigram-build-artifacts-ignore
+    path: .gitignore
+    features:
+      - unigram-foundation
+    owner: android-foundation
+    purpose: Keep local Android packages, Kotlin caches, heap dumps and JVM crash logs out of version control.
+    anchor: hs_err_pid*.log
+    budget:
+      max_hunks: 1
+      max_added_lines: 24
+    acceptance:
+      - upstream-touch-budget
+  - id: optional-telemetry-crash-gateway
+    path: TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+    features:
+      - device-profile
+      - optional-telemetry
+      - connection-ledger
+      - general-settings
+      - settings-sync
+      - embedded-xray
+    owner: android-privacy
+    purpose: Recover interrupted settings imports before starting settings consumers. Deny AppCenter and Firebase crash SDK startup and error upload before flavor code runs; port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key. Start synchronization after JNI initialization and cancel transports on network changes. Resolve Android private-directory aliases before storage startup. Integrate the single-process app-only Xray lifecycle and preserve its verified runtime in app packages.
+    anchor: UnigramTelemetryCategory.CRASH_REPORT_UPLOAD
+    budget:
+      max_hunks: 20
+      max_added_lines: 85
+    acceptance:
+      - xray-runtime
+      - settings-transfer-runtime
+      - device-profile-source
+      - device-profile-private-paths
+      - device-profile-runtime
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - crash-upload-runtime-deny
+      - general-settings-static-regression
+      - settings-server-runtime
+  - id: optional-telemetry-crashlytics-auto-init
+    path: TMessagesProj_AppHockeyApp/src/main/AndroidManifest.xml
+    features:
+      - optional-telemetry
+    owner: android-privacy
+    purpose: Keep Firebase Crashlytics automatic collection disabled before ApplicationLoader runs.
+    anchor: firebase_crashlytics_collection_enabled
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - optional-telemetry-static-regression
+      - crash-upload-runtime-deny
+  - id: optional-telemetry-call-debug
+    path: TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPDebugToSend.java
+    features:
+      - optional-telemetry
+      - connection-ledger
+    owner: android-privacy
+    purpose: Preserve local call diagnostics while denying phone.saveCallDebug and its file-upload fallback.
+    anchor: UnigramTelemetryCategory.CALL_DEBUG_UPLOAD
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - call-debug-runtime-deny
+  - id: optional-telemetry-read-metrics
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/chat/ChatActivityMessageMetricsView.java
+    features:
+      - optional-telemetry
+      - connection-ledger
+    owner: android-privacy
+    purpose: Reject message engagement metrics before collection, buffering and upload.
+    anchor: UnigramTelemetryCategory.READ_METRICS
+    budget:
+      max_hunks: 5
+      max_added_lines: 17
+    acceptance:
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - read-metrics-runtime-deny
+  - id: optional-telemetry-premium-app-log
+    path: TMessagesProj/src/main/java/org/telegram/ui/PremiumPreviewFragment.java
+    features:
+      - optional-telemetry
+      - connection-ledger
+      - chat-settings
+    owner: android-privacy
+    purpose: Deny Premium promotion help.saveAppLog events before event construction.
+    anchor: UnigramTelemetryCategory.PREMIUM_APP_LOG
+    budget:
+      max_hunks: 7
+      max_added_lines: 17
+    acceptance:
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - app-log-runtime-deny
+      - chat-settings-regression
+  - id: optional-telemetry-push-app-log
+    path: TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
+    features:
+      - optional-telemetry
+      - connection-ledger
+      - general-settings
+    owner: android-privacy
+    purpose: Deny push timing app-log events without blocking mandatory push registration; port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramTelemetryCategory.PREMIUM_APP_LOG
+    budget:
+      max_hunks: 26
+      max_added_lines: 158
+    acceptance:
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - telegram-core-runtime-smoke
+      - general-settings-static-regression
+  - id: optional-telemetry-dual-camera-app-log
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
+    features:
+      - optional-telemetry
+      - connection-ledger
+      - chat-settings
+    owner: android-privacy
+    purpose: Deny dual-camera device app-log upload without disabling the camera feature.
+    anchor: UnigramTelemetryCategory.PREMIUM_APP_LOG
+    budget:
+      max_hunks: 4
+      max_added_lines: 7
+    acceptance:
+      - optional-telemetry-static-regression
+      - connection-ledger-static-regression
+      - telegram-core-runtime-smoke
+      - chat-settings-regression
+  - id: translation-alert2-provider-boundary
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert2.java
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Connect donor translation selection, cancellation and cache invalidation to the existing client surface.
+    anchor: UnigramTranslationBridge.handlesManualTranslation
+    budget:
+      max_hunks: 9
+      max_added_lines: 84
+    acceptance:
+      - translation-donor-regression
+  - id: translation-controller-routing-boundary
+    path: TMessagesProj/src/main/java/org/telegram/messenger/TranslateController.java
+    features:
+      - translation-providers
+    owner: android-security
+    purpose: Route manual and automatic message translation through their separate provider boundaries while keeping story and photo translation on explicit Telegram MTProto semantics.
+    anchor: UnigramDonorTranslator
+    budget:
+      max_hunks: 55
+      max_added_lines: 383
+    acceptance:
+      - translation-donor-regression
+  - id: translation-chat-text-context-action
+    path: TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+    features:
+      - local-transcription
+      - translation-providers
+      - general-settings
+      - chat-settings
+      - message-history
+      - local-premium
+    owner: android-translation
+    purpose: Connect donor translation selection, cancellation and cache invalidation to the existing client surface; port the NagramX General setting at the native runtime boundary. Match local transcription updates by message and dialog when server ID is absent. Merge archived deletions into native pages, retain confirmed copies and purge copies when the archive changes. Also resolve account-local Premium presentation and editor behavior.
+    anchor: isUnigramTextContextTranslateEnabled
+    budget:
+      max_hunks: 85
+      max_added_lines: 588
+    acceptance:
+      - local-transcription-static
+      - translation-donor-regression
+      - general-settings-static-regression
+      - chat-settings-regression
+      - message-history-runtime
+      - local-premium-runtime
+  - id: translation-account-grant-cleanup
+    path: TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+    features:
+      - translation-providers
+    owner: android-security
+    purpose: Connect donor translation selection, cancellation and cache invalidation to the existing client surface.
+    anchor: UnigramTranslationBridge.revokeAutomaticAccountGrants
+    budget:
+      max_hunks: 2
+      max_added_lines: 4
+    acceptance:
+      - translation-donor-regression
+  - id: translation-alert3-auto-consent
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert3.java
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Require the Unigram per-dialog standing preview before enabling cloud automatic translation from the chat menu.
+    anchor: UnigramTranslationBridge.requestAutomaticDialogToggle
+    budget:
+      max_hunks: 3
+      max_added_lines: 12
+    acceptance:
+      - translation-donor-regression
+  - id: translation-button-auto-controls
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateButton.java
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Expose chat automatic-translation controls when the selected Unigram cloud provider is available.
+    anchor: UnigramTranslationBridge.hasAvailableCloudAutomaticProvider
+    budget:
+      max_hunks: 3
+      max_added_lines: 8
+    acceptance:
+      - translation-donor-regression
+  - id: translation-message-rendering
+    path: TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+    features:
+      - translation-providers
+      - chat-settings
+      - message-history
+    owner: android-translation
+    purpose: Render donor manual translations and track loaded messages for invalidation. Carry the local deletion marker and block server actions on the archived copy.
+    anchor: org.unigram.android.translation
+    budget:
+      max_hunks: 29
+      max_added_lines: 73
+    acceptance:
+      - translation-donor-regression
+      - chat-settings-regression
+      - message-history-runtime
+  - id: translation-rich-message-rendering
+    path: TMessagesProj/src/main/java/org/telegram/messenger/RichMessageLayout.java
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Apply translated rich-message text without changing original blocks.
+    anchor: org.unigram
+    budget:
+      max_hunks: 6
+      max_added_lines: 16
+    acceptance:
+      - translation-donor-regression
+  - id: translation-transient-model-fields
+    path: TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Keep donor translation state transient without changing TL serialization.
+    anchor: translatedMessage
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - translation-donor-regression
+  - id: translation-instant-view
+    path: TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java
+    features:
+      - translation-providers
+      - general-settings
+      - chat-settings
+    owner: android-translation
+    purpose: Attach donor article translation and cancellation to the native Instant View; port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramArticleTranslation
+    budget:
+      max_hunks: 13
+      max_added_lines: 28
+    acceptance:
+      - translation-donor-regression
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-chat-message-cell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+    features:
+      - local-transcription
+      - general-settings
+      - chat-settings
+      - message-history
+    owner: android-settings
+    purpose: Keep the chat display settings, local transcription button and deletion markers on the native message cell.
+    anchor: UnigramChatSettings
+    budget:
+      max_hunks: 28
+      max_added_lines: 45
+    acceptance:
+      - local-transcription-static
+      - general-settings-static-regression
+      - chat-settings-regression
+      - message-history-runtime
+  - id: translation-poll-rendering
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessagePoll.java
+    features:
+      - translation-providers
+      - chat-settings
+    owner: android-translation
+    purpose: Render translated questions and answers without changing voting identity, and honor the vibration preference.
+    anchor: translatedQuestion
+    budget:
+      max_hunks: 3
+      max_added_lines: 10
+    acceptance:
+      - translation-donor-regression
+      - chat-settings-regression
+  - id: unigram-link-preview-style
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Honor the message background color preference for link previews.
+    anchor: MessageColoredBackground
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-phone-call-time
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessagePhoneCall.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply the chat time format preference to call messages.
+    anchor: UnigramChatHooks.time
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - chat-settings-regression
+  - id: translation-compose-menu
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+    features:
+      - translation-providers
+      - chat-settings
+      - local-premium
+    owner: android-translation
+    purpose: Attach input translation to the existing send menu. Also resolve account-local Premium presentation and editor behavior.
+    anchor: UnigramInputTranslation
+    budget:
+      max_hunks: 33
+      max_added_lines: 159
+    acceptance:
+      - translation-donor-regression
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: translation-selected-input
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
+    features:
+      - translation-providers
+      - chat-settings
+    owner: android-translation
+    purpose: Attach translation to the native text selection menu.
+    anchor: UnigramInputTranslation
+    budget:
+      max_hunks: 4
+      max_added_lines: 55
+    acceptance:
+      - translation-donor-regression
+      - chat-settings-regression
+  - id: translation-article-action
+    path: TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
+    features:
+      - translation-providers
+      - chat-settings
+    owner: android-translation
+    purpose: Expose Translate and Hide Translation in the article menu.
+    anchor: R.string.Translate
+    budget:
+      max_hunks: 4
+      max_added_lines: 7
+    acceptance:
+      - translation-donor-regression
+      - chat-settings-regression
+  - id: unigram-general-tmessagesproj-src-main-androidmanifest-xml
+    path: TMessagesProj/src/main/AndroidManifest.xml
+    features:
+      - branding
+      - build-diagnostics
+      - device-profile
+      - general-settings
+      - settings-sync
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key. Correct inherited build warnings without disabling diagnostics. Register the OS sync service and additional Unigram/Telegram launcher choices.
+    anchor: org.unifiedpush
+    budget:
+      max_hunks: 9
+      max_added_lines: 69
+    acceptance:
+      - unigram-launcher-icon-previews
+      - unigram-launcher-icon-picker-runtime
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+      - general-settings-static-regression
+      - settings-server-runtime
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-gcmpushlistenerservice-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/GcmPushListenerService.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-googlemapsprovider-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/GoogleMapsProvider.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 5
+      max_added_lines: 7
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-imapsprovider-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/IMapsProvider.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: onCreateMarkerOptions
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-locationcontroller-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 1
+      max_added_lines: 3
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-mediacontroller-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+    features:
+      - general-settings
+      - chat-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 19
+      max_added_lines: 33
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-notificationsservice-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
+    features:
+      - device-profile
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 10
+      max_added_lines: 46
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-actionbar-actionbar-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+    features:
+      - general-settings
+      - chat-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 14
+      max_added_lines: 72
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-actionbar-actionbarmenu-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenu.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: isCentered
+    budget:
+      max_hunks: 2
+      max_added_lines: 17
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-actionbar-actionbarmenuitem-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: setForceHidden
+    budget:
+      max_hunks: 1
+      max_added_lines: 14
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-cells-contextlinkcell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ContextLinkCell.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-chatattachalertlocationlayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertLocationLayout.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 2
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-chatavatarcontainer-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: isCentered
+    budget:
+      max_hunks: 49
+      max_added_lines: 171
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-filtertabsview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+    features:
+      - general-settings
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Port the NagramX folder settings and keep hidden titles out of icon-only counter geometry when the display mode changes.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 64
+      max_added_lines: 188
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-sizenotifierframelayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SizeNotifierFrameLayout.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 1
+      max_added_lines: 3
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-filtercreateactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java
+    features:
+      - general-settings
+      - local-premium
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: req.filter.emoticon = filter.emoticon
+    budget:
+      max_hunks: 18
+      max_added_lines: 48
+    acceptance:
+      - general-settings-static-regression
+      - local-premium-runtime
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-launchactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+    features:
+      - device-profile
+      - general-settings
+      - chat-settings
+      - settings-sync
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key. Open/close foreground sync notifications at the native lifecycle boundary.
+    anchor: org.unigram.android.settings.icons.IconsResources
+    budget:
+      max_hunks: 13
+      max_added_lines: 38
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+      - general-settings-static-regression
+      - chat-settings-regression
+      - settings-server-runtime
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-locationactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/LocationActivity.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 13
+      max_added_lines: 17
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-photoviewer-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+    features:
+      - general-settings
+      - chat-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 32
+      max_added_lines: 130
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-popupnotificationactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PopupNotificationActivity.java
+    features:
+      - device-profile
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key.
+    anchor: UnigramGeneral
+    budget:
+      max_hunks: 6
+      max_added_lines: 13
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+      - general-settings-static-regression
+  - id: unigram-general-build-toolchain
+    path: build.gradle
+    features:
+      - build-diagnostics
+      - general-settings
+    owner: android-settings
+    purpose: Use a Kotlin compiler and Android toolchain compatible with UnifiedPush metadata. Correct inherited build warnings without disabling diagnostics.
+    anchor: kotlin-gradle-plugin:2.3.10
+    budget:
+      max_hunks: 5
+      max_added_lines: 10
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - general-settings-static-regression
+  - id: unigram-general-buildsrc-toolchain
+    path: buildSrc/build.gradle.kts
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Compile buildSrc with the same Kotlin and Android Gradle plugin versions.
+    anchor: kotlin("jvm") version "2.3.10"
+    budget:
+      max_hunks: 4
+      max_added_lines: 11
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-gradle-wrapper
+    path: gradle/wrapper/gradle-wrapper.properties
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Use the Gradle version required by AGP 8.13.2 and verify its distribution.
+    anchor: gradle-8.13-bin.zip
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-googlelocationprovider-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/GoogleLocationProvider.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: PushListenerController.getProvider().hasServices()
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-loginactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+    features:
+      - general-settings
+      - chat-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: UnigramChatSettings
+    budget:
+      max_hunks: 14
+      max_added_lines: 15
+    acceptance:
+      - general-settings-static-regression
+      - chat-settings-regression
+  - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-passportactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PassportActivity.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Port the NagramX General setting at the native runtime boundary.
+    anchor: PushListenerController.getProvider().hasServices()
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - general-settings-static-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-chatthemecontroller-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/ChatThemeController.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-factcheckcontroller-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/FactCheckController.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-imagereceiver-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/ImageReceiver.java
+    features:
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary. Also resolve account-local Premium presentation and editor behavior.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-mediadatacontroller-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-sendmessageshelper-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-voip-voipservice-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-actionbar-actionbarlayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-calendaractivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/CalendarActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-aboutlinkcell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/AboutLinkCell.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-basecell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/BaseCell.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: UnigramHaptic.CellLayout
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-chatactioncell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatActionCell.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-sharedlinkcell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/SharedLinkCell.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-textdetailcell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/TextDetailCell.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-textselectionhelper-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/TextSelectionHelper.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-themeshorizontallistcell-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ThemesHorizontalListCell.java
+    features:
+      - device-profile
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary. Preserve authenticated private profile file reads and writes.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 7
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-channeladminlogactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ChannelAdminLogActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-charts-basechartview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Charts/BaseChartView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-chateditactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ChatEditActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-chatpullingdowndrawable-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ChatPullingDownDrawable.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-alertscreator-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-bulletinfactory-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/BulletinFactory.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-canvasbutton-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/CanvasButton.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chatattachalert-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+    features:
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary. Also resolve account-local Premium presentation and editor behavior.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 7
+      max_added_lines: 8
+    acceptance:
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chatattachalertphotolayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chatattachalertphotolayoutpreview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayoutPreview.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chatgreetingsview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatGreetingsView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-crop-croprotationwheel-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Crop/CropRotationWheel.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-customphonekeyboardview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/CustomPhoneKeyboardView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-deletemessagesbottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/DeleteMessagesBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 14
+      max_added_lines: 107
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-earlistener-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/EarListener.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-emojipacksalert-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiPacksAlert.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-emojiview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 9
+      max_added_lines: 13
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-floatingdebug-floatingdebugview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/FloatingDebug/FloatingDebugView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-fragmentcontextview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-groupcallpip-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/GroupCallPip.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-instantcameraview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 13
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-paint-views-entityview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/EntityView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 6
+      max_added_lines: 7
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-passcodeview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/PasscodeView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-photofilterview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoFilterView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-photoviewercaptionenterview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoViewerCaptionEnterView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-carouselview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/CarouselView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-limitpreviewview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitPreviewView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-limitreachedbottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitReachedBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-premiumpreviewbottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/PremiumPreviewBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-premiumstickerspreviewrecycler-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/PremiumStickersPreviewRecycler.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-boosts-boostdialogs-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostDialogs.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-premium-boosts-userselectorbottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/UserSelectorBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-profileactionsview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ProfileActionsView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-proximitysheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ProximitySheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-rlottiedrawable-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/RLottieDrawable.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-reactions-backspacebuttonview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/BackSpaceButtonView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-reactions-customemojireactionswindow-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/CustomEmojiReactionsWindow.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-reactions-reactionseffectoverlay-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsEffectOverlay.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-reactions-reactionslayoutinbubble-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-reactionscontainerlayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ReactionsContainerLayout.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 8
+      max_added_lines: 9
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-recyclerlistview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-replymessageline-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ReplyMessageLine.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 7
+      max_added_lines: 8
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-scrollslidingtabstrip-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ScrollSlidingTabStrip.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-senderselectpopup-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SenderSelectPopup.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-sharealert-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ShareAlert.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 7
+      max_added_lines: 12
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-stickersalert-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-suggestemojiview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SuggestEmojiView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-swipegesturesettingsview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/SwipeGestureSettingsView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-undoview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/UndoView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-zoomcontrolview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ZoomControlView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chat-layouts-chatactivityactionsbuttonslayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: public void setLeftButtonAppearance(String title, int icon) {
+    budget:
+      max_hunks: 1
+      max_added_lines: 8
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-quickforward-quickshareselectordrawable-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/quickforward/QuickShareSelectorDrawable.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-spoilers-spoilereffect-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-spoilers-spoilerstextview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilersTextView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-voip-voiphelper-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/voip/VoIPHelper.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 14
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-contentpreviewviewer-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ContentPreviewViewer.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 7
+      max_added_lines: 8
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-emojianimationsoverlay-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/EmojiAnimationsOverlay.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-filterchatlistactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/FilterChatlistActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-filterssetupactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/FiltersSetupActivity.java
+    features:
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 17
+      max_added_lines: 40
+    acceptance:
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-gifts-profilegiftscontainer-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Gifts/ProfileGiftsContainer.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-groupcallactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 10
+      max_added_lines: 11
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-litemodesettingsactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/LiteModeSettingsActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-managelinksactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ManageLinksActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-messagestatisticactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/MessageStatisticActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-multicontactsselectorbottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/MultiContactsSelectorBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-notificationssoundactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/NotificationsSoundActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-passcodeactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PasscodeActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-paymentformactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 6
+      max_added_lines: 7
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-photoalbumpickeractivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PhotoAlbumPickerActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-photopickeractivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PhotoPickerActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-privacysettingsactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/PrivacySettingsActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-selectanimatedemojidialog-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/SelectAnimatedEmojiDialog.java
+    features:
+      - chat-settings
+      - local-premium
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 11
+      max_added_lines: 15
+    acceptance:
+      - chat-settings-regression
+      - local-premium-runtime
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stars-stargiftsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stars-starreactionsoverlay-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stars/StarReactionsOverlay.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stars-starsreactionssheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsReactionsSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-peerstoriesview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 10
+      max_added_lines: 11
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-selfstoryviewspage-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/SelfStoryViewsPage.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-stealthmodealert-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-storiesutilities-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesUtilities.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-storyviewer-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-captionstory-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionStory.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-collagelayoutview2-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CollageLayoutView2.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-emojibottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/EmojiBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-paintview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/PaintView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-roundvideorecorder-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/RoundVideoRecorder.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-sliderview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/SliderView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-storyprivacybottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-storyprivacyselector-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacySelector.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-storyrecorder-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryRecorder.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-stories-recorder-timelineview-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/TimelineView.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-textmessageentertransition-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/TextMessageEnterTransition.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-topicsfragment-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 5
+      max_added_lines: 6
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-twostepverificationactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-twostepverificationsetupactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationSetupActivity.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply Chats preferences at the native UI or behavior boundary.
+    anchor: import org.unigram.android.settings.UnigramChatSettings;
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-chats-bulletin-haptics
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/Bulletin.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply the chat haptic preference at the bulletin layout boundary.
+    anchor: org.unigram.android.settings.UnigramHaptic.FrameLayout
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - chat-settings-regression
+  - id: unigram-local-transcription-cmakelists-txt
+    path: TMessagesProj/jni/CMakeLists.txt
+    features:
+      - build-diagnostics
+      - device-profile
+      - local-transcription
+      - settings-sync
+    owner: android-transcription
+    purpose: Include the isolated CPU-only Whisper native target. Protect profile startup and storage with the OS device key. Correct inherited build warnings without disabling diagnostics.
+    anchor: unigram_whisper.cmake
+    budget:
+      max_hunks: 8
+      max_added_lines: 15
+    acceptance:
+      - settings-transfer-runtime
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+      - local-transcription-static
+      - local-transcription-runtime
+  - id: unigram-local-transcription-transcribebutton-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/TranscribeButton.java
+    features:
+      - local-transcription
+    owner: android-transcription
+    purpose: Dispatch local transcription and cancellation before premium and cloud checks.
+    anchor: UnigramLocalTranscription
+    budget:
+      max_hunks: 4
+      max_added_lines: 12
+    acceptance:
+      - local-transcription-static
+      - local-transcription-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-sqlitewrapper-cpp
+    path: TMessagesProj/jni/SqliteWrapper.cpp
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: unigram::profile::OpenDatabase
+    budget:
+      max_hunks: 2
+      max_added_lines: 23
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-tgnetwrapper-cpp
+    path: TMessagesProj/jni/TgNetWrapper.cpp
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: unigram::profile::RegisterProfile
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-tgnet-config-cpp
+    path: TMessagesProj/jni/tgnet/Config.cpp
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: unigram::profile::ReadConfig
+    budget:
+      max_hunks: 5
+      max_added_lines: 109
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-tgnet-config-h
+    path: TMessagesProj/jni/tgnet/Config.h
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: unigramUnavailable
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-tgnet-connectionsmanager-cpp
+    path: TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+    features:
+      - build-diagnostics
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
+    anchor: config->unavailable()
+    budget:
+      max_hunks: 14
+      max_added_lines: 21
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-jni-tgnet-connectionsmanager-h
+    path: TMessagesProj/jni/tgnet/ConnectionsManager.h
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: bool loadConfig();
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-proguard-rules-pro
+    path: TMessagesProj/proguard-rules.pro
+    features:
+      - device-profile
+      - embedded-xray
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Integrate the single-process app-only Xray lifecycle and preserve its verified runtime in app packages.
+    anchor: org.unigram.android.security.UnigramDeviceProfile
+    budget:
+      max_hunks: 2
+      max_added_lines: 8
+    acceptance:
+      - xray-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-sqlite-sqlitedatabase-java
+    path: TMessagesProj/src/main/java/org/telegram/SQLite/SQLiteDatabase.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: UnigramDeviceProfile.requireAvailable()
+    budget:
+      max_hunks: 1
+      max_added_lines: 7
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-filepathdatabase-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/FilePathDatabase.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: UnigramDeviceProfile.LockedException
+    budget:
+      max_hunks: 1
+      max_added_lines: 3
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-externalactionactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ExternalActionActivity.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys.
+    anchor: UnigramDeviceProfile.showGate
+    budget:
+      max_hunks: 5
+      max_added_lines: 12
+    acceptance:
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-app-build-gradle
+    path: TMessagesProj_App/build.gradle
+    features:
+      - build-diagnostics
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
+    anchor: minSdkVersion 23
+    budget:
+      max_hunks: 10
+      max_added_lines: 17
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-apphockeyapp-build-gradle
+    path: TMessagesProj_AppHockeyApp/build.gradle
+    features:
+      - build-diagnostics
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
+    anchor: minSdkVersion 23
+    budget:
+      max_hunks: 9
+      max_added_lines: 12
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-apphuawei-build-gradle
+    path: TMessagesProj_AppHuawei/build.gradle
+    features:
+      - build-diagnostics
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
+    anchor: minSdkVersion 23
+    budget:
+      max_hunks: 9
+      max_added_lines: 14
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-appstandalone-build-gradle
+    path: TMessagesProj_AppStandalone/build.gradle
+    features:
+      - build-diagnostics
+      - device-profile
+    owner: android-security
+    purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
+    anchor: minSdkVersion 23
+    budget:
+      max_hunks: 9
+      max_added_lines: 12
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+      - device-profile-source
+      - device-profile-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-modules-utility-source-jvm-android-cc
+    path: TMessagesProj/jni/voip/webrtc/modules/utility/source/jvm_android.cc
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: RTC_CHECK_EQ(jvm->AttachCurrentThread
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-rtp-video-stream-receiver2-h
+    path: TMessagesProj/jni/voip/webrtc/video/rtp_video_stream_receiver2.h
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: video_coding::H265VpsSpsPpsTracker h265_tracker_
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-video-source-sink-controller-cc
+    path: TMessagesProj/jni/voip/webrtc/video/video_source_sink_controller.cc
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: new source as %p
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-image-cpp
+    path: TMessagesProj/jni/image.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: std::vector<int> stack
+    budget:
+      max_hunks: 7
+      max_added_lines: 8
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-gifvideo-cpp
+    path: TMessagesProj/jni/gifvideo.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: LOGE("%s", line);
+    budget:
+      max_hunks: 7
+      max_added_lines: 19
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-org-telegram-messenger-voip-instance-cpp
+    path: TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: std::to_string(dataSaving)
+    budget:
+      max_hunks: 8
+      max_added_lines: 17
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-connection-cpp
+    path: TMessagesProj/jni/tgnet/Connection.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: bool switchToNextPort = (reason
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-connectionsocket-cpp
+    path: TMessagesProj/jni/tgnet/ConnectionSocket.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: if ((proxyAuthState == 0
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-datacenter-cpp
+    path: TMessagesProj/jni/tgnet/Datacenter.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: (PFS_ENABLED && authKeyTemp == nullptr)
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-request-cpp
+    path: TMessagesProj/jni/tgnet/Request.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: return (!media &&
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-nativebytebuffer-cpp
+    path: TMessagesProj/jni/tgnet/NativeByteBuffer.cpp
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: Buffer allocation and ownership are tracked per instance.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-java-org-telegram-ui-actionbar-inavigationlayout-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/INavigationLayout.java
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: Deprecated
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-config-debug-androidmanifest-sdk23-xml
+    path: TMessagesProj/config/debug/AndroidManifest_SDK23.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: analytics stay disabled;
+    budget:
+      max_hunks: 3
+      max_added_lines: 2
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-res-values-strings-xml
+    path: TMessagesProj/src/main/res/values/strings.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: name="Gift2InfoOutConverted_one"
+    budget:
+      max_hunks: 24
+      max_added_lines: 51
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-apptests-build-gradle
+    path: TMessagesProj_AppTests/build.gradle
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: sourceCompatibility = JavaVersion.VERSION_17
+    budget:
+      max_hunks: 9
+      max_added_lines: 12
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-res-values-ko-strings-xml
+    path: TMessagesProj/src/main/res/values-ko/strings.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: retired Telegram strings without default resources
+    budget:
+      max_hunks: 3
+      max_added_lines: 5
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-res-values-pt-rbr-strings-xml
+    path: TMessagesProj/src/main/res/values-pt-rBR/strings.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: retired Telegram strings without default resources
+    budget:
+      max_hunks: 3
+      max_added_lines: 5
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-res-values-ru-strings-xml
+    path: TMessagesProj/src/main/res/values-ru/strings.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: retired Telegram strings without default resources
+    budget:
+      max_hunks: 9
+      max_added_lines: 10
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-build-diagnostics-tmessagesproj-src-main-res-values-uk-strings-xml
+    path: TMessagesProj/src/main/res/values-uk/strings.xml
+    features:
+      - build-diagnostics
+    owner: android-foundation
+    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
+    anchor: retired Telegram strings without default resources
+    budget:
+      max_hunks: 10
+      max_added_lines: 11
+    acceptance:
+      - build-diagnostics-source
+      - build-diagnostics-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-fileloadoperation-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: UnigramEncryptedMedia
+    budget:
+      max_hunks: 10
+      max_added_lines: 49
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-fileuploadoperation-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 3
+      max_added_lines: 3
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-imageloader-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: UnigramEncryptedMedia
+    budget:
+      max_hunks: 15
+      max_added_lines: 45
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-secretmedia-encryptedfileinputstream-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/secretmedia/EncryptedFileInputStream.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: UnigramEncryptedMedia
+    budget:
+      max_hunks: 8
+      max_added_lines: 33
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-secretmedia-encryptedfiledatasource-java
+    path: TMessagesProj/src/main/java/org/telegram/messenger/secretmedia/EncryptedFileDataSource.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: fileInputStream.read
+    budget:
+      max_hunks: 3
+      max_added_lines: 9
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-actionbar-emojithemes-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/EmojiThemes.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 3
+      max_added_lines: 3
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-themepreviewactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 14
+      max_added_lines: 16
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-channelcoloractivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ChannelColorActivity.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-components-chatthemebottomsheet-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Authenticate cached media and private profile files at the native storage boundary.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 8
+      max_added_lines: 13
+    acceptance:
+      - device-profile-source
+      - device-profile-crypto
+      - device-profile-runtime
+  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-themeactivity-java
+    path: TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Preserve bounded private in-memory media and authenticated file access.
+    anchor: org.unigram.android.security.UnigramProfileFiles
+    budget:
+      max_hunks: 3
+      max_added_lines: 3
+    acceptance:
+      - device-profile-crypto
+  - id: unigram-settings-sync-r8
+    path: TMessagesProj/proguard-rules.pro
+    features:
+      - settings-sync
+      - embedded-xray
+    owner: android-settings
+    purpose: Retain JSch algorithm classes selected by reflection and sync JNI entry points. Integrate the single-process app-only Xray lifecycle and preserve its verified runtime in app packages.
+    anchor: org.unigram.shared.contracts.UnigramSyncCrypto
+    budget:
+      max_hunks: 2
+      max_added_lines: 8
+    acceptance:
+      - xray-runtime
+      - settings-server-runtime
+  - id: unigram-premium-userobject
+    path: TMessagesProj/src/main/java/org/telegram/messenger/UserObject.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 7
+      max_added_lines: 24
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-appiconsselectorcell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/AppIconsSelectorCell.java
+    features:
+      - local-premium
+      - branding
+    owner: android-settings
+    purpose: Preserve local Premium appearance and render the shared Unigram icon layers with Android 6 vector compatibility.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 7
+      max_added_lines: 7
+    acceptance:
+      - local-premium-runtime
+      - unigram-launcher-icon-previews
+      - unigram-launcher-icon-picker-runtime
+  - id: unigram-premium-profilesearchcell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UserObject.getEmojiStatus
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-usercell
+    path: TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UserObject.getEmojiStatus
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-aieditoralert
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AIEditorAlert.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 20
+      max_added_lines: 143
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-peercoloractivity
+    path: TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 7
+      max_added_lines: 17
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-richaicomposesheet
+    path: TMessagesProj/src/main/java/org/telegram/ui/iv/RichAIComposeSheet.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 2
+      max_added_lines: 7
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-richeditor
+    path: TMessagesProj/src/main/java/org/telegram/ui/iv/RichEditor.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 6
+      max_added_lines: 25
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-dialogssearchadapter
+    path: TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 3
+      max_added_lines: 15
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-captionphotoviewer
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/CaptionPhotoViewer.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-chatattachalertrichlayout
+    path: TMessagesProj/src/main/java/org/telegram/ui/iv/ChatAttachAlertRichLayout.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium appearance or editor actions without changing server entitlement.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 3
+      max_added_lines: 4
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-dialogsadapter
+    path: TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium presentation and native editor actions.
+    anchor: UnigramChatFolders
+    budget:
+      max_hunks: 2
+      max_added_lines: 3
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-dialogcelltags
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/DialogCellTags.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium presentation and native editor actions.
+    anchor: UnigramChatFolders
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-viewpagerfixed
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/ViewPagerFixed.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium presentation and native editor actions.
+    anchor: UnigramChatFolders
+    budget:
+      max_hunks: 4
+      max_added_lines: 4
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-usersselectactivity
+    path: TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium presentation and native editor actions.
+    anchor: UnigramChatFolders
+    budget:
+      max_hunks: 2
+      max_added_lines: 8
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-premium-richeditorlistview
+    path: TMessagesProj/src/main/java/org/telegram/ui/iv/RichEditorListView.java
+    features:
+      - local-premium
+    owner: android-settings
+    purpose: Resolve local Premium presentation and native editor actions.
+    anchor: UnigramPremiumSettings
+    budget:
+      max_hunks: 10
+      max_added_lines: 43
+    acceptance:
+      - local-premium-runtime
+  - id: unigram-mipmap-anydpi-v26-ic_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-ic_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_2_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_2_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_2_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_2_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_3_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_3_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_3_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_3_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_4_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_4_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_4_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_4_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_5_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_5_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_5_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_5_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_6_launcher-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_6_launcher.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-anydpi-v26-icon_6_launcher_round-xml
+    path: TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_6_launcher_round.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-ic_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/ic_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-ic_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/ic_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_2_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_2_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_2_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_2_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_3_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_3_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_3_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_3_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_4_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_4_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_4_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_4_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_5_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_5_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_5_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_5_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_6_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_6_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-hdpi-icon_6_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-hdpi/icon_6_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-ic_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/ic_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-ic_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/ic_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_2_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_2_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_2_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_2_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_3_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_3_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_3_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_3_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_4_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_4_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_4_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_4_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_5_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_5_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_5_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_5_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_6_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_6_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-mdpi-icon_6_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-mdpi/icon_6_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-ic_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/ic_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-ic_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_2_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_2_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_2_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_2_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_3_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_3_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_3_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_3_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_4_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_4_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_4_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_4_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_5_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_5_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_5_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_5_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_6_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_6_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xhdpi-icon_6_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xhdpi/icon_6_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-ic_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/ic_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-ic_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_2_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_2_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_2_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_2_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_3_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_3_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_3_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_3_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_4_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_4_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_4_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_4_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_5_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_5_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_5_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_5_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_6_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_6_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxhdpi-icon_6_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxhdpi/icon_6_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-ic_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-ic_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_2_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_2_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_2_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_2_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_3_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_3_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_3_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_3_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_4_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_4_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_4_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_4_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_5_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_5_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_5_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_5_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_6_launcher-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_6_launcher.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-mipmap-xxxhdpi-icon_6_launcher_round-png
+    path: TMessagesProj/src/main/res/mipmap-xxxhdpi/icon_6_launcher_round.png
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 0
+      max_added_lines: 0
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-values-ar-strings-xml
+    path: TMessagesProj/src/main/res/values-ar/strings.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-values-de-strings-xml
+    path: TMessagesProj/src/main/res/values-de/strings.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-values-es-strings-xml
+    path: TMessagesProj/src/main/res/values-es/strings.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-values-it-strings-xml
+    path: TMessagesProj/src/main/res/values-it/strings.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-values-nl-strings-xml
+    path: TMessagesProj/src/main/res/values-nl/strings.xml
+    features:
+      - branding
+    owner: android-settings
+    purpose: Use Unigram launcher artwork and localized application labels.
+    budget:
+      max_hunks: 1
+      max_added_lines: 2
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-animated-emoji-detach
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Cancel pending particle invalidation when the drawable detaches.
+    anchor: Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateRunnable)
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - frame-scheduler-regression
+  - id: unigram-round-video-camera-choice
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraViewBase.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply the existing front/rear/adaptive choice and one-shot hint to both round-video implementations.
+    anchor: consumeNextCameraFront
+    budget:
+      max_hunks: 1
+      max_added_lines: 13
+    acceptance:
+      - camera-choice-regression
+  - id: unigram-round-video-camera2-choice
+    path: TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView2.java
+    features:
+      - chat-settings
+    owner: android-settings
+    purpose: Apply the existing front/rear/adaptive choice and one-shot hint to both round-video implementations.
+    anchor: consumeNextCameraFront
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - camera-choice-regression
+  - id: unigram-application-identity-01
+    path: gradle.properties
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: org.unigram.messenger
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-application-identity-02
+    path: TMessagesProj/src/main/res/xml/auth.xml
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: @string/unigram_account_type
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-application-identity-03
+    path: TMessagesProj/src/main/res/xml/sync_contacts.xml
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: @string/unigram_account_type
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-application-identity-04
+    path: TMessagesProj_App/src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: org.unigram.messenger
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-application-identity-05
+    path: TMessagesProj_AppHockeyApp/src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: org.unigram.messenger
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-application-identity-06
+    path: TMessagesProj_AppStandalone/src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java
+    features:
+      - branding
+    owner: android-branding
+    purpose: Keep Unigram application namespaces, APK output and contact-account identity separate from Telegram.
+    anchor: org.unigram.messenger
+    budget:
+      max_hunks: 8
+      max_added_lines: 24
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-huawei-application-namespace
+    path: TMessagesProj_AppHuawei/src/main/java/org/telegram/messenger/HuaweiApplicationLoader.java
+    features:
+      - branding
+    owner: android-branding
+    purpose: Use the Unigram BuildConfig namespace in the Huawei application loader.
+    anchor: org.unigram.messenger
+    budget:
+      max_hunks: 4
+      max_added_lines: 12
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-gradle-project-name
+    path: settings.gradle
+    features:
+      - branding
+    owner: android-branding
+    purpose: Name the Android Gradle project Unigram.
+    anchor: rootProject.name = 'Unigram'
+    budget:
+      max_hunks: 1
+      max_added_lines: 3
+    acceptance:
+      - unigram-branding-resources

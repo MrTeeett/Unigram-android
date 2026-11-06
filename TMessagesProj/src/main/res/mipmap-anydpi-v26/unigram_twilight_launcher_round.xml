@@ -1,0 +1,1 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/unigram_icon_3_background" /><foreground android:drawable="@drawable/unigram_icon_3_foreground" /><monochrome android:drawable="@drawable/unigram_icon_monochrome" /></adaptive-icon>

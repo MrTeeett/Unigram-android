@@ -1,6 +1,11 @@
 plugins {
-    `kotlin-dsl`
-    // kotlin("jvm") version "2.1.0"
+    `java-gradle-plugin`
+    kotlin("jvm") version "2.3.10"
+    kotlin("plugin.sam.with.receiver") version "2.3.10"
+}
+
+samWithReceiver {
+    annotation("org.gradle.api.HasImplicitReceiver")
 }
 
 gradlePlugin {
@@ -32,14 +37,15 @@ val checkEmojiKeyboard by tasks.registering(GenerateSchemeTask::class) {
 */
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
-        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
     }
     incremental = false
 }
 
 dependencies {
     implementation(gradleApi())
+    compileOnly(gradleKotlinDsl())
     implementation("com.android.tools.build:gradle:8.13.2")
 
     implementation("com.squareup.moshi:moshi:1.15.0")

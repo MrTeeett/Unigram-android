@@ -32,6 +32,7 @@
 #include "BuffersStorage.h"
 #include "ByteArray.h"
 #include "Config.h"
+#include "../unigram/profile/profile_jni.h"
 #include "ProxyCheckInfo.h"
 #include "Handshake.h"
 
@@ -363,11 +364,12 @@ void *ConnectionsManager::ThreadProc(void *data) {
     return nullptr;
 }
 
-void ConnectionsManager::loadConfig() {
+bool ConnectionsManager::loadConfig() {
     if (config == nullptr) {
         config = new Config(instanceNum, "tgnet.dat");
     }
     NativeByteBuffer *buffer = config->readConfig();
+    if (config->unavailable()) return false;
     if (buffer != nullptr) {
         uint32_t version = buffer->readUint32(nullptr);
         if (LOGS_ENABLED) DEBUG_D("config version = %u", version);
@@ -416,6 +418,8 @@ void ConnectionsManager::loadConfig() {
         buffer->reuse();
     }
 
+    if (!unigram::profile::IsReady()) return false;
+
     if (currentDatacenterId != 0 && currentUserId) {
         Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
         if (datacenter == nullptr || !datacenter->hasPermanentAuthKey()) {
@@ -444,6 +448,7 @@ void ConnectionsManager::loadConfig() {
         saveConfig();
     }
     movingToDatacenterId = DEFAULT_DATACENTER_ID;
+    return !config->unavailable() && unigram::profile::IsReady();
 }
 
 void ConnectionsManager::saveConfigInternal(NativeByteBuffer *buffer) {
@@ -1261,11 +1266,11 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
         bool ignoreResult = false;
         if (hasResult) {
             TLObject *object = response->result.get();
-            if (LOGS_ENABLED) DEBUG_D("message_id %lld connection(%p, account%u, dc%u, type %d) received rpc_result with %s", messageId, connection, instanceNum, datacenter->getDatacenterId(), connection->getConnectionType(), typeid(*object).name());
+            if (LOGS_ENABLED) DEBUG_D("message_id %" PRId64 " connection(%p, account%u, dc%u, type %d) received rpc_result with %s", messageId, connection, instanceNum, datacenter->getDatacenterId(), connection->getConnectionType(), typeid(*object).name());
         }
         RpcError *error = hasResult ? dynamic_cast<RpcError *>(response->result.get()) : nullptr;
         if (error != nullptr) {
-            if (LOGS_ENABLED) DEBUG_E("message_id %lld req_msg_id %lld connection(%p, account%u, dc%u, type %d) rpc error %d: %s", messageId, resultMid, connection, instanceNum, datacenter->getDatacenterId(), connection->getConnectionType(), error->error_code, error->error_message.c_str());
+            if (LOGS_ENABLED) DEBUG_E("message_id %" PRId64 " req_msg_id %" PRId64 " connection(%p, account%u, dc%u, type %d) rpc error %d: %s", messageId, resultMid, connection, instanceNum, datacenter->getDatacenterId(), connection->getConnectionType(), error->error_code, error->error_message.c_str());
             if (error->error_code == 303) {
                 uint32_t migrateToDatacenterId = DEFAULT_DATACENTER_ID;
 
@@ -1971,7 +1976,10 @@ void ConnectionsManager::sendRequest(TLObject *object, onCompleteFunc onComplete
         auto request = new Request(instanceNum, requestToken, connectionType, flags, datacenterId, onComplete, onQuickAck, onWriteToSocket, onClear);
         request->rawRequest = object;
         request->rpcRequest = wrapInLayer(object, getDatacenterWithId(datacenterId), request);
-        if (LOGS_ENABLED) DEBUG_D("send request wrapped %p - %s", request->rpcRequest.get(), typeid(*(request->rpcRequest.get())).name());
+        if (LOGS_ENABLED) {
+            auto *wrappedRequest = request->rpcRequest.get();
+            DEBUG_D("send request wrapped %p - %s", wrappedRequest, typeid(*wrappedRequest).name());
+        }
         auto cancelledIterator = tokensToBeCancelled.find(request->requestToken);
         if (cancelledIterator != tokensToBeCancelled.end()) {
             if (LOGS_ENABLED) DEBUG_D("(2) request is cancelled before sending, token %d", requestToken);
@@ -2047,7 +2055,7 @@ void ConnectionsManager::setUserId(int64_t userId) {
                 sendPing(datacenter, true);
             }
         }
-        if (LOGS_ENABLED) DEBUG_D("set user %lld", userId);
+        if (LOGS_ENABLED) DEBUG_D("set user %" PRId64, userId);
         if (currentUserId != 0 && !waitingLoginRequests.empty()) {
             for (auto iter = waitingLoginRequests.begin(); iter != waitingLoginRequests.end(); iter++) {
                 Request *request = iter->get();
@@ -2222,7 +2230,7 @@ void ConnectionsManager::failNotRunningRequest(int32_t token) {
                 if (LOGS_ENABLED) DEBUG_D("cancelled queued rpc request %p - %s", request->rawRequest, typeid(*request->rawRequest).name());
                 requestsQueue.erase(iter);
                 removeRequestFromGuid(token);
-                return true;
+                return;
             }
         }
     });
@@ -3124,7 +3132,10 @@ void ConnectionsManager::processRequestQueue(uint32_t connectionTypes, uint32_t 
                             request->outgoingQuery = message->outgoingBody;
                             message->outgoingBody = nullptr;
                         } else {
-                            if (LOGS_ENABLED) DEBUG_D("wrap body(%p, %s) to TL_invokeAfterMsg, token = %d, after 0x%" PRIx64, message->body.get(), typeid(*(message->body.get())).name(), networkMessage->requestId, request->msg_id);
+                            if (LOGS_ENABLED) {
+                                auto *body = message->body.get();
+                                DEBUG_D("wrap body(%p, %s) to TL_invokeAfterMsg, token = %d, after 0x%" PRIx64, body, typeid(*body).name(), networkMessage->requestId, request->msg_id);
+                            }
                             request->query = std::move(message->body);
                         }
                         message->body = std::unique_ptr<TLObject>(request);
@@ -3349,7 +3360,7 @@ std::string base64UrlDecode(std::string base64) {
         size_t left = std::min(base64.size() - i, static_cast<size_t>(4));
         int c = 0;
         for (size_t t = 0; t < left; t++) {
-            auto value = url_char_to_value[base64.c_str()[i++]];
+            auto value = url_char_to_value[static_cast<unsigned char>(base64[i++])];
             if (value == 64) {
                 return "";
             }
@@ -3754,7 +3765,7 @@ void ConnectionsManager::init(uint32_t version, int32_t layer, int32_t apiId, st
         FileLog::getInstance().init(logPath);
     }
 
-    loadConfig();
+    if (!loadConfig()) return;
 
     bool needLoadConfig = false;
     if (systemLangCode.compare(lastInitSystemLangcode) != 0) {
@@ -3772,6 +3783,7 @@ void ConnectionsManager::init(uint32_t version, int32_t layer, int32_t apiId, st
         }
     }
 
+    if (!unigram::profile::IsReady()) return;
     pthread_create(&networkThread, nullptr, (ConnectionsManager::ThreadProc), this);
 
     if (needLoadConfig) {

@@ -552,20 +552,36 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (Theme.canStartHolidayAnimation()) {
-                    if (snowflakesEffect == null) {
-                        snowflakesEffect = new SnowflakesEffect(0);
-                    }
-                } else if (!manualStart) {
-                    if (snowflakesEffect != null) {
-                        snowflakesEffect = null;
-                    }
-                }
+            }
+            if (org.unigram.android.settings.UnigramGeneralSettings.integerForDisplay("ActionBarDecoration") == 3) {
                 if (snowflakesEffect != null) {
-                    snowflakesEffect.onDraw(this, canvas);
-                } else if (fireworksEffect != null) {
-                    fireworksEffect.onDraw(this, canvas);
+                    snowflakesEffect = null;
                 }
+                if (fireworksEffect != null) {
+                    fireworksEffect = null;
+                }
+            } else if (org.unigram.android.settings.UnigramGeneralSettings.integerForDisplay("ActionBarDecoration") == 2) {
+                snowflakesEffect = null;
+                if (fireworksEffect == null) {
+                    fireworksEffect = new FireworksEffect();
+                }
+            } else if (org.unigram.android.settings.UnigramGeneralSettings.integerForDisplay("ActionBarDecoration") == 1 || Theme.canStartHolidayAnimation()) {
+                fireworksEffect = null;
+                if (snowflakesEffect == null) {
+                    snowflakesEffect = new SnowflakesEffect(0);
+                }
+            } else if (!manualStart) {
+                if (snowflakesEffect != null) {
+                    snowflakesEffect = null;
+                }
+                if (fireworksEffect != null) {
+                    fireworksEffect = null;
+                }
+            }
+            if (snowflakesEffect != null) {
+                snowflakesEffect.onDraw(this, canvas);
+            } else if (fireworksEffect != null) {
+                fireworksEffect.onDraw(this, canvas);
             }
         }
         if (clip) {
@@ -603,7 +619,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         subtitleTextView = new SimpleTextView(getContext());
-        subtitleTextView.setGravity(Gravity.LEFT);
+        subtitleTextView.setGravity(isCentered() ? Gravity.CENTER : Gravity.LEFT);
         subtitleTextView.setVisibility(GONE);
         ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
         addView(subtitleTextView, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -614,7 +630,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         additionalSubtitleTextView = new SimpleTextView(getContext());
-        additionalSubtitleTextView.setGravity(Gravity.LEFT);
+        additionalSubtitleTextView.setGravity(isCentered() ? Gravity.CENTER : Gravity.LEFT);
         additionalSubtitleTextView.setVisibility(GONE);
         ThemeBind.textColor(additionalSubtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
         addView(additionalSubtitleTextView, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -656,7 +672,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         titleTextView[i] = new SimpleTextView(getContext());
-        titleTextView[i].setGravity(isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        titleTextView[i].setGravity(isCenterTitle || isCentered() ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
         if (titleColorToSet != 0) {
             titleTextView[i].setTextColor(titleColorToSet);
         } else {
@@ -1620,9 +1636,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         for (int i = 0; i < 2; i++) {
             if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE || subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
-                int menuWidth = menu != null ? menu.getMeasuredWidth() : 0;
+                // A closing search field keeps filling the menu during its fade-out; don't squeeze the title for it.
+                int menuWidth = menu != null ? menu.getMeasuredWidth() - (isSearchFieldVisible ? 0 : menu.getClosingSearchFieldWidth()) : 0;
                 int availableWidth;
-                if (centerTitleAndGlass) {
+                if (isCentered()) {
                     int sideInset = Math.max(textLeft, menuWidth + dp(16) + titleRightMargin);
                     availableWidth = width - sideInset * 2;
                 } else {
@@ -1734,7 +1751,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         textTop = (getCurrentActionBarHeight() - titleTextView[i].getTextHeight()) / 2;
                     }
                 }
-                int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
+                int titleLeft = isCentered() ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
         }
@@ -1744,13 +1761,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
-            int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
+            int titleLeft = isCentered() ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
             subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
         }
 
         if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubtitleTextView.getTextHeight()) / 2 - dp(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 1);
-            additionalSubtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
+            if (isCentered()) {
+                additionalSubtitleTextView.layout(getMeasuredWidth() / 2 - additionalSubtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop, getMeasuredWidth() / 2 + additionalSubtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
+            } else {
+                additionalSubtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
+            }
         }
 
         if (avatarSearchImageView != null) {
@@ -2414,6 +2435,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private final android.graphics.RectF unigramBadgeRect = new android.graphics.RectF();
+    private final android.graphics.Paint unigramBadgePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     public boolean doNotDrawGlassMenu;
     private boolean drawGlassTitle = true;
 
@@ -2542,6 +2565,24 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+        if (org.unigram.android.settings.UnigramChatSettings.boolForDisplay("unreadBadgeOnBackButton")
+                && parentFragment instanceof org.telegram.ui.ChatActivity && hasBackButton
+                && drawBackButton && actionModeFactor == 0 && searchFactor == 0) {
+            int count = org.telegram.messenger.MessagesStorage.getInstance(parentFragment.getCurrentAccount()).getMainUnreadCount();
+            if (count > 0) {
+                String label = count > 99 ? "99+" : Integer.toString(count);
+                unigramBadgePaint.setTextSize(dp(10));
+                unigramBadgePaint.setTypeface(AndroidUtilities.bold());
+                float radius = dp(8), width = Math.max(dp(16), unigramBadgePaint.measureText(label) + dp(8));
+                float right = backButtonImageView.getRight() - dp(2), top = backButtonImageView.getTop() + dp(2);
+                unigramBadgeRect.set(right - width, top, right, top + radius * 2);
+                unigramBadgePaint.setColor(Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider));
+                canvas.drawRoundRect(unigramBadgeRect, radius, radius, unigramBadgePaint);
+                unigramBadgePaint.setColor(Theme.getColor(Theme.key_chats_unreadCounterText, resourcesProvider));
+                unigramBadgePaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+                canvas.drawText(label, unigramBadgeRect.centerX(), unigramBadgeRect.centerY() - (unigramBadgePaint.ascent() + unigramBadgePaint.descent()) / 2, unigramBadgePaint);
+            }
+        }
     }
 
     private int customHeaderAlpha = 255;
@@ -2758,4 +2799,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             invalidate();
         }
     }
+    public boolean isCentered() {
+        int type = org.unigram.android.settings.UnigramGeneralSettings.integerForDisplay("CenterActionBarTitleType");
+        return centerTitleAndGlass || (type != 0 && type != 3);
+    }
+
 }

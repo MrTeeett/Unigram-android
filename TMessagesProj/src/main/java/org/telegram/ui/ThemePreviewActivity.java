@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.security.UnigramProfileFiles;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -153,7 +155,7 @@ import org.telegram.ui.Stories.recorder.SliderView;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -995,16 +997,17 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                             @Override
                             public void sendButtonPressed(int index, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument) {
                                 if (photoEntry.imagePath != null) {
-                                    File currentWallpaperPath = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.random.nextInt() + ".jpg");
+                                    File currentWallpaperPath = new File(ApplicationLoader.getFilesDirFixed(), "unigram-wallpaper-preview-" + Utilities.random.nextInt() + ".jpg");
                                     Point screenSize = AndroidUtilities.getRealScreenSize();
                                     Bitmap bitmap = ImageLoader.loadBitmap(photoEntry.imagePath, null, screenSize.x, screenSize.y, true);
-                                    FileOutputStream stream = null;
+                                    OutputStream stream = null;
                                     try {
-                                        stream = new FileOutputStream(currentWallpaperPath);
+                                        stream = UnigramProfileFiles.output(currentWallpaperPath);
 
                                         bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                                        stream.close();
 
-                                    } catch (FileNotFoundException e) {
+                                    } catch (java.io.IOException e) {
                                         e.printStackTrace();
                                     }
                                     File file = new File(photoEntry.imagePath);
@@ -2492,7 +2495,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         if (currentWallpaper instanceof TLRPC.TL_wallPaper) {
             if (originalBitmap != null) {
                 try {
-                    FileOutputStream stream = new FileOutputStream(toFile);
+                    OutputStream stream = UnigramProfileFiles.output(toFile);
                     originalBitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
                     stream.close();
                     done = true;
@@ -2505,7 +2508,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 if (imageReceiver.hasNotThumb() || imageReceiver.hasStaticThumb()) {
                     Bitmap bitmap = imageReceiver.getBitmap();
                     try {
-                        FileOutputStream stream = new FileOutputStream(toFile);
+                        OutputStream stream = UnigramProfileFiles.output(toFile);
                         bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
                         stream.close();
                         done = true;
@@ -2550,7 +2553,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     paint.setAlpha((int) (255 * Math.abs(currentIntensity)));
                     canvas.drawBitmap(bitmap, 0, 0, paint);
 
-                    FileOutputStream stream = new FileOutputStream(toFile);
+                    OutputStream stream = UnigramProfileFiles.output(toFile);
                     if (backgroundGradientColor2 != 0) {
                         dst.compress(Bitmap.CompressFormat.PNG, 100, stream);
                     } else {
@@ -2579,8 +2582,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         canvas.translate(-k, 0);
                         canvas.drawBitmap(currentWallpaperBitmap, 0, 0, null);
 
-                        wallpaper.path = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.random.nextInt() + ".jpg");
-                        FileOutputStream stream = new FileOutputStream(wallpaper.path);
+                        wallpaper.path = new File(ApplicationLoader.getFilesDirFixed(), "unigram-wallpaper-preview-" + Utilities.random.nextInt() + ".jpg");
+                        OutputStream stream = UnigramProfileFiles.output(wallpaper.path);
                         bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
 
                         stream.close();
@@ -2621,7 +2624,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         if (isBlurred) {
             try {
                 File blurredFile = new File(ApplicationLoader.getFilesDirFixed(), fileName);
-                FileOutputStream stream = new FileOutputStream(blurredFile);
+                OutputStream stream = UnigramProfileFiles.output(blurredFile);
                 blurredBitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
                 stream.close();
                 done = true;
@@ -3096,7 +3099,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             Drawable background = backgroundImage.getBackground();
             Bitmap bitmap = backgroundImage.getImageReceiver().getBitmap();
             if (background instanceof MotionBackgroundDrawable) {
-                FileOutputStream stream = new FileOutputStream(toFile);
+                OutputStream stream = UnigramProfileFiles.output(toFile);
                 bitmap.compress(Bitmap.CompressFormat.PNG, 87, stream);
                 stream.close();
             } else {
@@ -3110,7 +3113,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 paint.setAlpha((int) (255 * currentIntensity));
                 canvas.drawBitmap(bitmap, 0, 0, paint);
 
-                FileOutputStream stream = new FileOutputStream(toFile);
+                OutputStream stream = UnigramProfileFiles.output(toFile);
                 dst.compress(Bitmap.CompressFormat.JPEG, 87, stream);
                 stream.close();
             }

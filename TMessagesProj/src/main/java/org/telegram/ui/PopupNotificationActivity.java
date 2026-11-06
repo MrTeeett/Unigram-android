@@ -159,8 +159,17 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         }
     }
 
+    private boolean unigramProfileRedirected;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (!org.unigram.android.security.UnigramDeviceProfile.startApplication()) {
+            super.onCreate(savedInstanceState);
+            unigramProfileRedirected = true;
+            org.unigram.android.security.UnigramDeviceProfile.showGate(this);
+            finish();
+            return;
+        }
         super.onCreate(savedInstanceState);
         Theme.createDialogsResources(this);
         Theme.createChatResources(this, false);
@@ -947,7 +956,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                 double lat = geoPoint.lat;
                 double lon = geoPoint._long;
 
-                if (MessagesController.getInstance(messageObject.currentAccount).mapProvider == 2) {
+                if (org.unigram.android.settings.UnigramGeneralHooks.mapPreviewProvider() == 2) {
                     imageView.setImage(ImageLocation.getForWebFile(WebFile.createWithGeoPoint(geoPoint, 100, 100, 15, Math.min(2, (int) Math.ceil(AndroidUtilities.density)))), null, null, null, messageObject);
                 } else {
                     String currentUrl = AndroidUtilities.formapMapUrl(messageObject.currentAccount, lat, lon, 100, 100, true, 15, -1);
@@ -1440,6 +1449,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
 
     @Override
     protected void onResume() {
+        if (unigramProfileRedirected) { super.onResume(); return; }
         super.onResume();
         MediaController.getInstance().setFeedbackView(chatActivityEnterView, true);
         if (chatActivityEnterView != null) {
@@ -1452,6 +1462,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
 
     @Override
     protected void onPause() {
+        if (unigramProfileRedirected) { super.onPause(); return; }
         super.onPause();
         overridePendingTransition(0, 0);
         if (chatActivityEnterView != null) {
@@ -1570,6 +1581,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
 
     @Override
     protected void onDestroy() {
+        if (unigramProfileRedirected) { super.onDestroy(); return; }
         super.onDestroy();
         onFinish();
         MediaController.getInstance().setFeedbackView(chatActivityEnterView, false);

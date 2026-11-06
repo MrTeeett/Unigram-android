@@ -8,6 +8,9 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramGeneralSettings;
+import org.unigram.android.settings.UnigramPushPreferences;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.messenger.NotificationsController.TYPE_CHANNEL;
@@ -364,6 +367,10 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean updatingState;
     public boolean firstGettingTask;
     public boolean registeringForPush;
+    private int pushRegistrationId;
+    private int simplePushRegistrationId;
+    private boolean registeringSimplePush;
+    private String registeredSimplePushToken;
     private long lastPushRegisterSendTime;
     private boolean resetingDialogs;
     private TLRPC.TL_messages_peerDialogs resetDialogsPinned;
@@ -853,7 +860,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialogFilters.isEmpty()) {
             return;
         }
-        if (!premium) {
+        if (!premium && !org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
             if (!dialogFilters.get(0).isDefault()) {
                 for (int i = 1; i < dialogFilters.size(); i++) {
                     if (dialogFilters.get(i).isDefault()) {
@@ -876,6 +883,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void lockFiltersInternal() {
+        if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+            for (DialogFilter filter : dialogFilters) filter.locked = false;
+            return;
+        }
         boolean changed = false;
         if (!getUserConfig().isPremium() && dialogFilters.size() - 1 > dialogFiltersLimitDefault) {
             int n = dialogFilters.size() - 1 - dialogFiltersLimitDefault;
@@ -925,7 +936,8 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
-        return currentUser != null && currentUser.premium && !isSupportUser(currentUser);
+        return currentUser != null && (currentUser.premium
+                || org.unigram.android.settings.UnigramPremiumSettings.badge(currentAccount, currentUser)) && !isSupportUser(currentUser);
     }
 
     public boolean didPressTranscribeButtonEnough() {
@@ -1276,8 +1288,10 @@ public class MessagesController extends BaseController implements NotificationCe
     public static int DIALOG_FILTER_FLAG_CHATLIST_ADMIN = 0x00000400;
 
     public static class DialogFilter {
+        public boolean unigramLocal;
         public int id;
         public String name;
+        public String emoticon;
         public ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
         public int unreadCount;
         public volatile int pendingUnreadCount;
@@ -1420,6 +1434,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
+        int unreadOrder = org.unigram.android.settings.UnigramGeneralHooks.compareUnread(dialog1, dialog2);
+        if (unreadOrder != 0) return unreadOrder;
         MediaDataController mediaDataController = getMediaDataController();
         long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
         long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
@@ -1456,6 +1472,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
+        int unreadOrder = org.unigram.android.settings.UnigramGeneralHooks.compareUnread(dialog1, dialog2);
+        if (unreadOrder != 0) return unreadOrder;
         MediaDataController mediaDataController = getMediaDataController();
         long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
         long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
@@ -2242,6 +2260,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     putUsers(users, true);
                     putChats(chats, true);
                     dialogFiltersLoaded = true;
+                    org.unigram.android.settings.UnigramChatFolders.install(currentAccount, true);
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
                     if (remote == 0) {
                         loadRemoteFilters(false);
@@ -2572,6 +2591,15 @@ public class MessagesController extends BaseController implements NotificationCe
         TLRPC.EmojiStatus new_emoji_status = newStatus;
         if (new_emoji_status instanceof TLRPC.TL_inputEmojiStatusCollectible && gift instanceof TL_stars.TL_starGiftUnique) {
             new_emoji_status = emojiStatusCollectibleFromGift((TL_stars.TL_starGiftUnique) gift);
+        }
+
+        if (myself && org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).enabled) {
+            long document = org.telegram.messenger.UserObject.getEmojiStatusDocumentId(new_emoji_status) == null ? 0
+                    : org.telegram.messenger.UserObject.getEmojiStatusDocumentId(new_emoji_status);
+            int expires = new_emoji_status instanceof TLRPC.TL_emojiStatus ? ((TLRPC.TL_emojiStatus) new_emoji_status).until
+                    : new_emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? ((TLRPC.TL_emojiStatusCollectible) new_emoji_status).until : 0;
+            org.unigram.android.settings.UnigramPremiumSettings.set(currentAccount, org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).status(document, document == 0 ? 0 : expires));
+            return;
         }
 
         TLObject r;
@@ -6636,6 +6664,8 @@ public class MessagesController extends BaseController implements NotificationCe
         lastStatusUpdateTime = 0;
         offlineSent = false;
         registeringForPush = false;
+        pushRegistrationId++;
+        clearSimplePushRegistration();
         getDifferenceFirstSync = true;
         uploadingAvatar = null;
         uploadingWallpaper = null;
@@ -6829,6 +6859,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean putUser(TLRPC.User user, boolean fromCache, boolean force) {
+        org.unigram.android.settings.UnigramPremiumSettings.bind(currentAccount, user);
         if (user == null) {
             return false;
         }
@@ -9877,6 +9908,12 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialogs == null) {
             return new ArrayList<>();
         }
+        if (folderId != 1 && UnigramGeneralSettings.bool("HideArchive")) {
+            ArrayList<TLRPC.Dialog> visible = new ArrayList<>(dialogs);
+            visible.removeIf(dialog -> dialog instanceof TLRPC.TL_dialogFolder
+                    && ((TLRPC.TL_dialogFolder) dialog).folder.id == 1);
+            return visible;
+        }
         return dialogs;
     }
 
@@ -10844,11 +10881,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_USER_PRINT));
             }
         }
-        if (Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SCHEDULED && Math.abs(currentTime - lastThemeCheckTime) >= 60) {
+        if (Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SCHEDULED && Math.abs(currentTime - lastThemeCheckTime) >= 60_000) {
             AndroidUtilities.runOnUIThread(themeCheckRunnable);
             lastThemeCheckTime = currentTime;
         }
-        if (getUserConfig().savedPasswordHash != null && Math.abs(currentTime - lastPasswordCheckTime) >= 60) {
+        if (getUserConfig().savedPasswordHash != null && Math.abs(currentTime - lastPasswordCheckTime) >= 60_000) {
             AndroidUtilities.runOnUIThread(passwordCheckRunnable);
             lastPasswordCheckTime = currentTime;
         }
@@ -14457,6 +14494,7 @@ public class MessagesController extends BaseController implements NotificationCe
             } else {
                 TLRPC.TL_messages_readMessageContents req = new TLRPC.TL_messages_readMessageContents();
                 req.id.add(messageObject.getId());
+                org.unigram.android.settings.UnigramGhostRequests.bindReadPeer(currentAccount, req, dialogId);
                 getConnectionsManager().sendRequest(req, (response, error) -> {
                     if (error == null) {
                         TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
@@ -14482,6 +14520,7 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             TLRPC.TL_messages_readMessageContents req = new TLRPC.TL_messages_readMessageContents();
             req.id.add(mid);
+            org.unigram.android.settings.UnigramGhostRequests.bindReadPeer(currentAccount, req, did);
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (error == null) {
                     TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
@@ -14560,6 +14599,7 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             TLRPC.TL_messages_readMessageContents req = new TLRPC.TL_messages_readMessageContents();
             req.id.add(mid);
+            org.unigram.android.settings.UnigramGhostRequests.bindReadPeer(currentAccount, req, dialogId);
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (error == null) {
                     TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
@@ -14709,6 +14749,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+        if (org.unigram.android.settings.UnigramGhostRequests.keepUnread(currentAccount, dialogId)) return;
         boolean createReadTask;
 
         if (threadId != 0) {
@@ -16167,7 +16208,13 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    public void unigramApplyDeletionResult(long dialogId, TLRPC.TL_messages_affectedMessages result) {
+        if (ChatObject.isChannel(getChat(-dialogId))) processNewChannelDifferenceParams(result.pts, result.pts_count, -dialogId);
+        else processNewDifferenceParams(-1, result.pts, -1, result.pts_count);
+    }
+
     public void performLogout(int type) {
+        org.unigram.android.history.UnigramMessageHistory.logout(currentAccount, getUserConfig().getClientUserId());
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
             unregistedPush();
@@ -16223,13 +16270,24 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void registerForPush(@PushListenerController.PushType int pushType, String regid) {
-        if (TextUtils.isEmpty(regid) || registeringForPush || getUserConfig().getClientUserId() == 0) {
+        if (TextUtils.isEmpty(regid) || getUserConfig().getClientUserId() == 0) {
             return;
         }
-        if (getUserConfig().registeredForPush && regid.equals(SharedConfig.pushString)) {
+        if (registeringForPush) {
+            return;
+        }
+        boolean registeredForCurrentPush = getUserConfig().registeredForPush && pushType == SharedConfig.pushType && regid.equals(SharedConfig.pushString);
+        if (pushType == PushListenerController.PUSH_TYPE_WEB) {
+            String simplePushToken = UnigramPushPreferences.get("PushServiceTypeUnifiedSimple");
+            if (!registeredForCurrentPush || !simplePushToken.equals(registeredSimplePushToken)) {
+                registerSimplePush(simplePushToken);
+            }
+        }
+        if (registeredForCurrentPush) {
             return;
         }
         registeringForPush = true;
+        int registrationId = ++pushRegistrationId;
         lastPushRegisterSendTime = SystemClock.elapsedRealtime();
         if (SharedConfig.pushAuthKey == null) {
             SharedConfig.pushAuthKey = new byte[256];
@@ -16252,16 +16310,21 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.TL_boolTrue) {
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("account " + currentAccount + " registered for push, push type: " + pushType);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (registrationId != pushRegistrationId) {
+                    return;
                 }
-                getUserConfig().registeredForPush = true;
-                SharedConfig.pushString = regid;
-                SharedConfig.pushType = pushType;
-                getUserConfig().saveConfig(false);
-            }
-            AndroidUtilities.runOnUIThread(() -> registeringForPush = false);
+                boolean currentToken = pushType == SharedConfig.pushType && regid.equals(SharedConfig.pushString);
+                if (response instanceof TLRPC.TL_boolTrue && currentToken) {
+                    FileLog.d("account " + currentAccount + " registered for push, push type: " + pushType);
+                    getUserConfig().registeredForPush = true;
+                    getUserConfig().saveConfig(false);
+                }
+                registeringForPush = false;
+                if (!currentToken && !TextUtils.isEmpty(SharedConfig.pushString)) {
+                    registerForPush(SharedConfig.pushType, SharedConfig.pushString);
+                }
+            });
         });
     }
 
@@ -17245,6 +17308,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void reorderPinnedDialogs(int folderId, ArrayList<TLRPC.InputDialogPeer> order, long taskId) {
+        if (taskId == 0 && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) return;
         TLRPC.TL_messages_reorderPinnedDialogs req = new TLRPC.TL_messages_reorderPinnedDialogs();
         req.folder_id = folderId;
         req.force = true;
@@ -17316,6 +17380,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean pinDialog(long dialogId, boolean pin, TLRPC.InputPeer peer, long taskId) {
+        if (taskId == 0 && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) return org.unigram.android.settings.UnigramChatFolders.pin(currentAccount, dialogId, pin);
         TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
         if (dialog == null || dialog.pinned == pin) {
             return dialog != null;
@@ -21727,6 +21792,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.HIDE_SPONSORED)) return null;
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;
@@ -22432,6 +22498,7 @@ public class MessagesController extends BaseController implements NotificationCe
     
     
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
+        org.unigram.android.settings.UnigramChatFolders.invalidate(currentAccount);
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
         }
@@ -23817,6 +23884,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean richEditorAvailable() {
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR)) return true;
         if (BuildVars.DEBUG_VERSION) return true;
         return !TextUtils.equals("disabled", config.richMessagePosting.get());
     }
@@ -24328,7 +24396,8 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void setFolderTags(boolean value) {
-        mainPreferences.edit().putBoolean("folderTags", folderTags = value).apply();
+        mainPreferences.edit().putBoolean("folderTags", value).apply();
+        folderTags = org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.android.settings.UnigramChatFolders.tags(currentAccount) : value;
     }
 
     public boolean isStoryQualityFullOnAccount() {
@@ -25699,4 +25768,77 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         setWebBrowserSettings(webBrowserSettings);
     }
+    private void registerSimplePush(String token) {
+        if (TextUtils.isEmpty(token) || getUserConfig().getClientUserId() == 0) {
+            return;
+        }
+        if (registeringSimplePush) {
+            return;
+        }
+        registeringSimplePush = true;
+        int registrationId = ++simplePushRegistrationId;
+        if (SharedConfig.pushAuthKey == null) {
+            SharedConfig.pushAuthKey = new byte[256];
+            Utilities.random.nextBytes(SharedConfig.pushAuthKey);
+            SharedConfig.saveConfig();
+        }
+        TL_account.registerDevice req = new TL_account.registerDevice();
+        req.token_type = PushListenerController.PUSH_TYPE_SIMPLE;
+        req.token = token;
+        req.no_muted = false;
+        req.secret = SharedConfig.pushAuthKey;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            UserConfig userConfig = UserConfig.getInstance(a);
+            if (a != currentAccount && userConfig.isClientActivated()) {
+                req.other_uids.add(userConfig.getClientUserId());
+            }
+        }
+        getConnectionsManager().sendRequest(req, (response, error) -> {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (registrationId != simplePushRegistrationId) {
+                    return;
+                }
+                String currentToken = UnigramPushPreferences.get("PushServiceTypeUnifiedSimple");
+                boolean currentRegistration = token.equals(currentToken);
+                if (response instanceof TLRPC.TL_boolTrue && currentRegistration) {
+                    FileLog.d("account " + currentAccount + " registered simple push");
+                    registeredSimplePushToken = token;
+                } else if (!(response instanceof TLRPC.TL_boolTrue)) {
+                    FileLog.e("account " + currentAccount + " simple push registration failed: " + error);
+                }
+                registeringSimplePush = false;
+                if (!currentRegistration && !TextUtils.isEmpty(currentToken)) {
+                    registerSimplePush(currentToken);
+                }
+            });
+        });
+    }
+
+    public void clearSimplePushRegistration() {
+        registeringSimplePush = false;
+        registeredSimplePushToken = null;
+        simplePushRegistrationId++;
+    }
+
+    public void unregisterPush(@PushListenerController.PushType int pushType, String token) {
+        if (pushType == PushListenerController.PUSH_TYPE_WEB && TextUtils.isEmpty(SharedConfig.pushString)) {
+            registeringForPush = false;
+            lastPushRegisterSendTime = 0;
+            pushRegistrationId++;
+        }
+        if (TextUtils.isEmpty(token) || getUserConfig().getClientUserId() == 0) {
+            return;
+        }
+        TL_account.unregisterDevice req = new TL_account.unregisterDevice();
+        req.token_type = pushType;
+        req.token = token;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            UserConfig userConfig = UserConfig.getInstance(a);
+            if (a != currentAccount && userConfig.isClientActivated()) {
+                req.other_uids.add(userConfig.getClientUserId());
+            }
+        }
+        getConnectionsManager().sendRequest(req, null);
+    }
+
 }

@@ -52,6 +52,11 @@ import com.google.common.base.Charsets;
 
 import org.json.JSONArray;
 import org.json.JSONTokener;
+import org.unigram.android.translation.UnigramTranslationBridge;
+import org.unigram.android.translation.UnigramDonorTranslator;
+import org.unigram.android.translation.UnigramTranslationError;
+
+import org.unigram.android.translation.UnigramTranslationRequest;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LanguageDetector;
@@ -90,6 +95,7 @@ import java.util.Locale;
 public class TranslateAlert2 extends BottomSheet implements NotificationCenter.NotificationCenterDelegate {
 
     private Integer reqId;
+    private UnigramTranslationRequest unigramTranslationRequest;
     private CharSequence reqText;
     private ArrayList<TLRPC.MessageEntity> reqMessageEntities;
     private TLRPC.InputPeer reqPeer;
@@ -314,14 +320,81 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         return height >= listView.getHeight() - listView.getPaddingTop() - listView.getPaddingBottom();
     }
 
+    private void translateUnigramProvider() {
+        if (reqRichMessage != null) {
+            unigramTranslationRequest = org.unigram.android.translation.UnigramRichTranslation.request(
+                currentAccount, reqRichMessage, toLanguage,
+                new org.unigram.android.translation.UnigramRichTranslation.Callback() {
+                    @Override public void onSuccess(TL_iv.RichMessage rich) {
+                        unigramTranslationRequest = null;
+                        if (isDismissed()) return;
+                        firstTranslation = false;
+                        richPreviewView.set(rich);
+                        adapter.updateMainView(richPreviewView);
+                    }
+                    @Override public void onFailure() {
+                        unigramTranslationRequest = null;
+                        if (!isDismissed()) onUnigramTranslationFailure(UnigramTranslationError.INVALID_RESPONSE);
+                    }
+                });
+            return;
+        }
+        unigramTranslationRequest = UnigramTranslationBridge.translateText(
+                currentAccount, reqText, reqMessageEntities, toLanguage,
+                new UnigramDonorTranslator.Callback() {
+                    @Override
+                    public void onSuccess(TLRPC.TL_textWithEntities translatedText) {
+                        unigramTranslationRequest = null;
+                        if (isDismissed()) return;
+                        firstTranslation = false;
+                        CharSequence display = SpannableStringBuilder.valueOf(translatedText.text);
+                        MessageObject.addEntitiesToText(display, translatedText.entities, false, true, false, false);
+                        textView.setText(preprocessText(display));
+                        adapter.updateMainView(textViewContainer);
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        unigramTranslationRequest = null;
+                        onUnigramTranslationFailure(UnigramTranslationError.INVALID_RESPONSE);
+                    }
+                });
+    }
+
+    private void onUnigramTranslationFailure(UnigramTranslationError error) {
+        if (error == UnigramTranslationError.CANCELLED || isDismissed()) return;
+        if (firstTranslation) {
+            dismiss();
+            NotificationCenter.getGlobalInstance().postNotificationName(
+                    NotificationCenter.showBulletin,
+                    Bulletin.TYPE_ERROR,
+                    LocaleController.getString(R.string.TranslationFailedAlert2));
+        } else {
+            BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
+                    .createErrorBulletin(LocaleController.getString(
+                            R.string.TranslationFailedAlert2)).show();
+            headerView.toLanguageTextView.setText(languageName(toLanguage = prevToLanguage));
+            adapter.updateMainView(textViewContainer);
+        }
+    }
+
     public void translate() {
         if (reqId != null) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
             reqId = null;
         }
 
+        if (unigramTranslationRequest != null) {
+            unigramTranslationRequest.cancel();
+            unigramTranslationRequest = null;
+        }
+        if (UnigramTranslationBridge.handlesManualTranslation(getContext())) {
+            translateUnigramProvider();
+            return;
+        }
+
         final String method = MessagesController.getInstance(currentAccount).translationsManualEnabled;
-        if ("alternative".equalsIgnoreCase(method)) {
+        if ("alternative".equalsIgnoreCase(method) && !UnigramTranslationBridge.usesTelegramProvider(getContext())) {
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {
@@ -382,9 +455,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             req.to_lang = normalizeLanguage(lang);
             reqId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
                 reqId = null;
-                if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
-                    translateAlt();
-                } else if (res != null) {
+                if (res != null) {
                     firstTranslation = false;
                     TLRPC.TL_textWithEntities text = preprocess(textWithEntities, res);
                     CharSequence translated = SpannableStringBuilder.valueOf(text.text);
@@ -421,9 +492,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
             AndroidUtilities.runOnUIThread(() -> {
                 reqId = null;
-                if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
-                    translateAlt();
-                } else if (res instanceof TLRPC.TL_messages_translateResult &&
+                if (res instanceof TLRPC.TL_messages_translateResult &&
                     !((TLRPC.TL_messages_translateResult) res).result.isEmpty() &&
                     ((TLRPC.TL_messages_translateResult) res).result.get(0) != null &&
                     ((TLRPC.TL_messages_translateResult) res).result.get(0).text != null
@@ -573,6 +642,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
     private static void alternativeTranslateInternal(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
         if (done == null) return;
+        if (true) {
+            AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+            return;
+        }
         new Thread() {
             @Override
             public void run() {
@@ -1022,6 +1095,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 
     @Override
     public void dismissInternal() {
+        if (unigramTranslationRequest != null) {
+            unigramTranslationRequest.cancel();
+            unigramTranslationRequest = null;
+        }
         if (reqId != null) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
             reqId = null;

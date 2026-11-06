@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -42,7 +44,7 @@ public class CanvasButton {
         @Override
         public void run() {
             checkTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0));
-            parent.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            if (!UnigramChatSettings.bool("DisableVibration")) parent.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             if (longPressRunnable != null) {
                 longPressRunnable.run();
             }

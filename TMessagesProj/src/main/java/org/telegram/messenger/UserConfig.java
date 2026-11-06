@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.util.Base64;
 import android.util.LongSparseArray;
 
+import org.unigram.android.translation.UnigramTranslationBridge;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
@@ -460,6 +461,9 @@ public class UserConfig extends BaseController {
     }
 
     public void clearConfig() {
+        UnigramTranslationBridge.revokeAutomaticAccountGrants(
+                ApplicationLoader.applicationContext,
+                currentAccount);
         getPreferences().edit().clear().apply();
 
         sharingMyLocationUntil = 0;

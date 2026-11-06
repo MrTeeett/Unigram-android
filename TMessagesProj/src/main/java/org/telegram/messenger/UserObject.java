@@ -170,11 +170,21 @@ public class UserObject {
         return userInfo != null && userInfo.fallback_photo != null && !(userInfo.fallback_photo instanceof TLRPC.TL_photoEmpty);
     }
 
-    public static Long getEmojiStatusDocumentId(TLRPC.User user) {
-        if (user == null) {
-            return null;
+    public static TLRPC.EmojiStatus getEmojiStatus(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        long documentId = local.status(System.currentTimeMillis() / 1000);
+        if (documentId != 0) {
+            TLRPC.TL_emojiStatus status = new TLRPC.TL_emojiStatus();
+            status.document_id = documentId;
+            status.until = local.until;
+            status.flags = local.until != 0 ? 1 : 0;
+            return status;
         }
-        return getEmojiStatusDocumentId(user.emoji_status);
+        return user == null ? null : user.emoji_status;
+    }
+
+    public static Long getEmojiStatusDocumentId(TLRPC.User user) {
+        return getEmojiStatusDocumentId(getEmojiStatus(user));
     }
 
     public static Long getEmojiStatusDocumentId(TLRPC.EmojiStatus emojiStatus) {
@@ -210,23 +220,31 @@ public class UserObject {
     }
 
     public static int getColorId(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        if (local.has(org.unigram.shared.contracts.UnigramLocalPremium.COLORS) && local.nameColor >= 0) return local.nameColor;
         if (user == null) return 0;
         if (user.color instanceof TLRPC.TL_peerColor && (user.color.flags & 1) != 0) return user.color.color;
         return (int) (user.id % 7);
     }
 
     public static long getEmojiId(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        if (local.has(org.unigram.shared.contracts.UnigramLocalPremium.COLORS) && local.replyEmojiId != 0) return local.replyEmojiId;
         if (user != null && user.color instanceof TLRPC.TL_peerColor && (user.color.flags & 2) != 0) return user.color.background_emoji_id;
         return 0;
     }
 
     public static int getProfileColorId(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        if (local.has(org.unigram.shared.contracts.UnigramLocalPremium.COLORS) && local.profileColor >= 0) return local.profileColor;
         if (user == null) return 0;
         if (user.profile_color instanceof TLRPC.TL_peerColor && (user.profile_color.flags & 1) != 0) return user.profile_color.color;
         return -1;
     }
 
     public static long getProfileEmojiId(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        if (local.has(org.unigram.shared.contracts.UnigramLocalPremium.COLORS) && local.profileEmojiId != 0) return local.profileEmojiId;
         if (user != null && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible) {
             return ((TLRPC.TL_emojiStatusCollectible) user.emoji_status).pattern_document_id;
         }
@@ -235,6 +253,8 @@ public class UserObject {
     }
 
     public static long getOnlyProfileEmojiId(TLRPC.User user) {
+        org.unigram.shared.contracts.UnigramLocalPremium.Config local = org.unigram.android.settings.UnigramPremiumSettings.forUser(user);
+        if (local.has(org.unigram.shared.contracts.UnigramLocalPremium.COLORS) && local.profileEmojiId != 0) return local.profileEmojiId;
         if (user != null && user.profile_color instanceof TLRPC.TL_peerColor && (user.profile_color.flags & 2) != 0) return user.profile_color.background_emoji_id;
         return 0;
     }

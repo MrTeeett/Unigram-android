@@ -1702,7 +1702,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
         }
-        onTabProgress(initialTab);
+        if (this.initialTab == TAB_GIFTS && commonGroupsCount > 0
+                && org.unigram.android.settings.UnigramGeneralSettings.bool("PreferCommonGroupsTab")) {
+            this.initialTab = TAB_COMMON_GROUPS;
+        }
+        onTabProgress(this.initialTab);
         info = chatInfo;
         this.userInfo = userInfo;
         if (info != null) {

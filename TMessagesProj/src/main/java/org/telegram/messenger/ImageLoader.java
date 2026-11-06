@@ -1276,11 +1276,11 @@ public class ImageLoader {
                                         BitmapFactory.decodeByteArray(data, offset, len, opts);
                                     }
                                 } else {
-                                    FileInputStream is;
+                                    InputStream is;
                                     if (inEncryptedFile) {
                                         is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
                                     } else {
-                                        is = new FileInputStream(cacheFileFinal);
+                                        is = org.unigram.android.security.UnigramProfileFiles.input(cacheFileFinal);
                                     }
                                     BitmapFactory.decodeStream(is, null, opts);
                                     is.close();
@@ -1312,7 +1312,7 @@ public class ImageLoader {
                     } else if (mediaThumbPath != null) {
                         opts.inJustDecodeBounds = true;
                         opts.inPreferredConfig = force8888 ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
-                        FileInputStream is = new FileInputStream(cacheFileFinal);
+                        InputStream is = org.unigram.android.security.UnigramProfileFiles.input(cacheFileFinal);
                         image = BitmapFactory.decodeStream(is, null, opts);
                         is.close();
                         int photoW2 = opts.outWidth;
@@ -1378,11 +1378,11 @@ public class ImageLoader {
                                 image = BitmapFactory.decodeByteArray(data, offset, len, opts);
                             }
                         } else {
-                            FileInputStream is;
+                            InputStream is;
                             if (inEncryptedFile) {
                                 is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
                             } else {
-                                is = new FileInputStream(cacheFileFinal);
+                                is = org.unigram.android.security.UnigramProfileFiles.input(cacheFileFinal);
                             }
                             image = BitmapFactory.decodeStream(is, null, opts);
                             is.close();
@@ -1477,13 +1477,13 @@ public class ImageLoader {
                         }
                         if (image == null) {
                             if (image == null) {
-                                FileInputStream is;
+                                InputStream is;
                                 if (secureDocumentKey != null) {
                                     is = new EncryptedFileInputStream(cacheFileFinal, secureDocumentKey);
                                 } else if (inEncryptedFile) {
                                     is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
                                 } else {
-                                    is = new FileInputStream(cacheFileFinal);
+                                    is = org.unigram.android.security.UnigramProfileFiles.input(cacheFileFinal);
                                 }
                                 if (cacheImage.imageLocation.document instanceof TLRPC.TL_document || cacheImage.filter != null && cacheImage.filter.contains("exif")) {
                                     Pair<Integer, Integer> orientationValues = AndroidUtilities.getImageOrientation(is);
@@ -1497,7 +1497,7 @@ public class ImageLoader {
                                             is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
                                         }
                                     } else {
-                                        is.getChannel().position(0);
+                                        ((org.unigram.android.security.UnigramProfileFiles.Input) is).position(0);
                                     }
                                 }
                                 image = BitmapFactory.decodeStream(is, null, opts);
@@ -3925,7 +3925,7 @@ public class ImageLoader {
         }
 
         if (path != null) {
-            BitmapFactory.decodeFile(path, bmOptions);
+            org.unigram.android.security.UnigramProfileFiles.decodeFile(path, bmOptions);
         } else if (uri != null) {
             boolean error = false;
             try {
@@ -3961,7 +3961,7 @@ public class ImageLoader {
         }
 
         if (path != null) {
-            BitmapFactory.decodeFile(path, bmOptions);
+            org.unigram.android.security.UnigramProfileFiles.decodeFile(path, bmOptions);
         } else if (uri != null) {
             boolean error = false;
             try {
@@ -4026,7 +4026,7 @@ public class ImageLoader {
         Bitmap b = null;
         if (path != null) {
             try {
-                b = BitmapFactory.decodeFile(path, bmOptions);
+                b = org.unigram.android.security.UnigramProfileFiles.decodeFile(path, bmOptions);
                 if (b != null) {
                     int width = b.getWidth();
                     int height = b.getHeight();
@@ -4041,7 +4041,7 @@ public class ImageLoader {
                 ImageLoader.getInstance().clearMemory();
                 try {
                     if (b == null) {
-                        b = BitmapFactory.decodeFile(path, bmOptions);
+                        b = org.unigram.android.security.UnigramProfileFiles.decodeFile(path, bmOptions);
                     }
                     if (b != null) {
                         int width = b.getWidth();
@@ -4109,7 +4109,7 @@ public class ImageLoader {
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(path, o);
+            org.unigram.android.security.UnigramProfileFiles.decodeFile(path, o);
             w = o.outWidth;
             h = o.outHeight;
         } catch (Exception e) {
@@ -4363,22 +4363,12 @@ public class ImageLoader {
                 if (!file.exists()) {
                     try {
                         if (isEncrypted) {
-                            File keyPath = new File(FileLoader.getInternalCacheDir(), file.getName() + ".key");
-                            RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws");
-                            long len = keyFile.length();
-                            byte[] encryptKey = new byte[32];
-                            byte[] encryptIv = new byte[16];
-                            if (len > 0 && len % 48 == 0) {
-                                keyFile.read(encryptKey, 0, 32);
-                                keyFile.read(encryptIv, 0, 16);
-                            } else {
-                                Utilities.random.nextBytes(encryptKey);
-                                Utilities.random.nextBytes(encryptIv);
-                                keyFile.write(encryptKey);
-                                keyFile.write(encryptIv);
-                            }
-                            keyFile.close();
-                            Utilities.aesCtrDecryptionByteArray(photoSize.bytes, encryptKey, encryptIv, 0, photoSize.bytes.length, 0);
+                            org.unigram.android.security.UnigramEncryptedMedia.Writer authentication =
+                                    new org.unigram.android.security.UnigramEncryptedMedia.Writer();
+                            Utilities.aesCtrDecryptionByteArray(photoSize.bytes, authentication.key,
+                                    authentication.iv.clone(), 0, photoSize.bytes.length, 0);
+                            authentication.add(java.nio.ByteBuffer.wrap(photoSize.bytes), 0);
+                            authentication.finish(org.unigram.android.security.UnigramEncryptedMedia.keyFile(file));
                         }
                         RandomAccessFile writeFile = new RandomAccessFile(file, "rws");
                         writeFile.write(photoSize.bytes);
@@ -4454,22 +4444,12 @@ public class ImageLoader {
                 if (!file.exists()) {
                     try {
                         if (isEncrypted) {
-                            File keyPath = new File(FileLoader.getInternalCacheDir(), file.getName() + ".key");
-                            RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws");
-                            long len = keyFile.length();
-                            byte[] encryptKey = new byte[32];
-                            byte[] encryptIv = new byte[16];
-                            if (len > 0 && len % 48 == 0) {
-                                keyFile.read(encryptKey, 0, 32);
-                                keyFile.read(encryptIv, 0, 16);
-                            } else {
-                                Utilities.random.nextBytes(encryptKey);
-                                Utilities.random.nextBytes(encryptIv);
-                                keyFile.write(encryptKey);
-                                keyFile.write(encryptIv);
-                            }
-                            keyFile.close();
-                            Utilities.aesCtrDecryptionByteArray(photoSize.bytes, encryptKey, encryptIv, 0, photoSize.bytes.length, 0);
+                            org.unigram.android.security.UnigramEncryptedMedia.Writer authentication =
+                                    new org.unigram.android.security.UnigramEncryptedMedia.Writer();
+                            Utilities.aesCtrDecryptionByteArray(photoSize.bytes, authentication.key,
+                                    authentication.iv.clone(), 0, photoSize.bytes.length, 0);
+                            authentication.add(java.nio.ByteBuffer.wrap(photoSize.bytes), 0);
+                            authentication.finish(org.unigram.android.security.UnigramEncryptedMedia.keyFile(file));
                         }
                         RandomAccessFile writeFile = new RandomAccessFile(file, "rws");
                         writeFile.write(photoSize.bytes);

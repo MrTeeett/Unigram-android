@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.Premium;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.view.Gravity;
@@ -206,7 +208,7 @@ public class PremiumStickersPreviewRecycler extends RecyclerListView implements 
             oldSelectedView = sortedView.get(sortedView.size() - 1);
             if (haptic) {
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 } catch (Exception ignored) {}
             }
         }

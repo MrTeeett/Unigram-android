@@ -437,6 +437,9 @@ public class AnimatedTextView extends View {
         }
 
         public void setText(CharSequence text, boolean animated, boolean moveDown) {
+            // A new text request supersedes pending text, even when the target is unchanged.
+            toSetText = null;
+            toSetTextMoveDown = false;
             if (this.currentText == null || text == null) {
                 animated = false;
             }
@@ -549,9 +552,11 @@ public class AnimatedTextView extends View {
                         animator = null;
 
                         if (toSetText != null) {
-                            setText(toSetText, true, toSetTextMoveDown);
+                            CharSequence nextText = toSetText;
+                            boolean nextMoveDown = toSetTextMoveDown;
                             toSetText = null;
                             toSetTextMoveDown = false;
+                            setText(nextText, true, nextMoveDown);
                         } else if (onAnimationFinishListener != null) {
                             onAnimationFinishListener.run();
                         }
@@ -1263,10 +1268,12 @@ public class AnimatedTextView extends View {
         drawable.setCallback(this);
         drawable.setOnAnimationFinishListener(() -> {
             if (toSetText != null) {
-                // wrapped toSetText here to do requestLayout()
-                AnimatedTextView.this.setText(toSetText, toSetMoveDown, true);
+                CharSequence nextText = toSetText;
+                boolean nextMoveDown = toSetMoveDown;
                 toSetText = null;
                 toSetMoveDown = false;
+                // Use the view setter for layout updates, preserving newer reentrant requests.
+                AnimatedTextView.this.setText(nextText, true, nextMoveDown);
             }
         });
     }
@@ -1332,6 +1339,13 @@ public class AnimatedTextView extends View {
 
     private boolean first = true;
     public void setText(CharSequence text, boolean animated, boolean moveDown) {
+        // A new text request supersedes pending text, even when the target is unchanged.
+        toSetText = null;
+        toSetMoveDown = false;
+        if (text == null) {
+            text = "";
+            animated = false;
+        }
         animated = !first && animated;
         first = false;
         if (animated && !TextUtils.equals(text, drawable.getText())) {

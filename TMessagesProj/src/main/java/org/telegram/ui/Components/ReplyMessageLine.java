@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -204,6 +206,7 @@ public class ReplyMessageLine {
         backgroundColor = Theme.multAlpha(nameColor, 0.10f);
         emojiDocumentId = p.background_emoji_id;
         stickerDocumentId = p.gift_emoji_id;
+        if (!UnigramChatSettings.bool("PremiumItemEmojiInReplies")) emojiDocumentId = 0;
         if (emojiDocumentId != 0 && emoji == null && parentView != null) {
             emoji = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(parentView, false, dp(20), AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC);
             if (parentView instanceof ChatMessageCell ? ((ChatMessageCell) parentView).isCellAttachedToWindow() : parentView.isAttachedToWindow()) {
@@ -295,6 +298,7 @@ public class ReplyMessageLine {
                 colorId = UserObject.getColorId(user);
                 emojiDocumentId = UserObject.getEmojiId(user);
             }
+            if (!UnigramChatSettings.bool("PremiumItemCustomColorInReplies")) colorId = 0;
             resolveColor(messageObject, colorId, resourcesProvider);
             backgroundColor = Theme.multAlpha(color1, 0.10f);
             nameColor = color1;
@@ -386,6 +390,7 @@ public class ReplyMessageLine {
             } else {
                 colorId = 0;
             }
+            if (!UnigramChatSettings.bool("PremiumItemCustomColorInReplies")) colorId = 0;
             resolveColor(messageObject, colorId, resourcesProvider);
             backgroundColor = Theme.multAlpha(color1, 0.10f);
             nameColor = color1;
@@ -436,6 +441,7 @@ public class ReplyMessageLine {
             } else {
                 colorId = 0;
             }
+            if (!UnigramChatSettings.bool("PremiumItemCustomColorInReplies")) colorId = 0;
             resolveColor(messageObject.replyMessageObject, colorId, resourcesProvider);
             backgroundColor = Theme.multAlpha(color1, 0.10f);
             nameColor = color1;
@@ -478,6 +484,7 @@ public class ReplyMessageLine {
         if ((type == TYPE_REPLY || type == TYPE_LINK || type == TYPE_CONTACT) && messageObject != null && messageObject.overrideLinkEmoji != -1) {
             emojiDocumentId = messageObject.overrideLinkEmoji;
         }
+        if (!UnigramChatSettings.bool("PremiumItemEmojiInReplies")) emojiDocumentId = 0;
         if (emojiDocumentId != 0 && emoji == null && parentView != null) {
             emoji = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(parentView, false, dp(20), AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC);
             if (parentView instanceof ChatMessageCell ? ((ChatMessageCell) parentView).isCellAttachedToWindow() : parentView.isAttachedToWindow()) {
@@ -507,6 +514,7 @@ public class ReplyMessageLine {
         hasColor2 = false;
         hasColor3 = false;
         backgroundColor = Theme.multAlpha(Theme.getColor(Theme.key_text_RedBold, resourcesProvider), 0.10f);
+        if (!UnigramChatSettings.bool("PremiumItemEmojiInReplies")) emojiDocumentId = 0;
         if (emojiDocumentId != 0 && emoji == null && parentView != null) {
             emoji = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(parentView, false, dp(20), AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC);
             if (parentView instanceof ChatMessageCell ? ((ChatMessageCell) parentView).isCellAttachedToWindow() : parentView.isAttachedToWindow()) {

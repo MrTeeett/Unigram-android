@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -737,6 +739,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public DialogCell(DialogsActivity fragment, Context context, boolean needCheck, boolean forceThreeLines, int account, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        org.unigram.android.settings.UnigramPresence.installUpdates(this);
         storyParams.allowLongress = true;
         this.resourcesProvider = resourcesProvider;
         parentFragment = fragment;
@@ -863,15 +866,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (user == null || user.self) {
             return false;
         }
-        if (user.status != null && user.status.expires <= 0) {
-            if (MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(user.id)) {
-                return true;
-            }
-        }
-        if (user.status != null && user.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime()) {
-            return true;
-        }
-        return false;
+        return org.unigram.android.settings.UnigramPresence.dialogColor(user, currentAccount, resourcesProvider) != 0;
     }
 
     private void checkGroupCall() {
@@ -2650,7 +2645,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     messageNameLeft += w;
                 }
             }
-        } else if (allowBotOpenButton && !isFolderCell() && !isForumCell() && !isDialogFolder() && UserObject.isBot(user) && user.bot_has_main_app) {
+        } else if (allowBotOpenButton && !org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("DisableBotOpenButton") && !isFolderCell() && !isForumCell() && !isDialogFolder() && UserObject.isBot(user) && user.bot_has_main_app) {
             setOpenBotButton(true);
             int buttonWidth = (int) (dp(2 * 13) + openButtonText.getCurrentWidth()), p = dp(13);
             messageWidth -= buttonWidth;
@@ -3359,7 +3354,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
                             drawPin = filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
                         } else {
-                            drawPin = currentDialogFolderId == 0 && dialog.pinned;
+                            drawPin = currentDialogFolderId == 0 && org.unigram.android.settings.UnigramChatFolders.pinned(currentAccount, dialog);
                         }
                         if (message != null) {
                             lastSendState = message.messageOwner.send_state;
@@ -3403,7 +3398,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 boolean continueUpdate = false;
                 if (user != null && !MessagesController.isSupportUser(user) && !user.bot && (mask & MessagesController.UPDATE_MASK_STATUS) != 0) {
                     user = MessagesController.getInstance(currentAccount).getUser(user.id);
-                    if (wasDrawnOnline != isOnline()) {
+                    if (wasDrawnOnline != isOnline() || org.unigram.android.settings.UnigramChatSettings.boolForDisplay("ShowOnlineStatus")) {
                         invalidate = true;
                     }
                 }
@@ -3828,7 +3823,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawRevealBackground = Math.abs(translationX) >= getMeasuredWidth() * 0.45f;
             if (prevValue != drawRevealBackground && archiveHidden == SharedConfig.archiveHidden) {
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.boolForDisplay("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
             }
         }
@@ -5173,7 +5168,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
                     Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                     canvas.drawCircle(left, top, dp(7) * onlineProgress, Theme.dialogs_onlineCirclePaint);
-                    Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider));
+                    int onlineColor = org.unigram.android.settings.UnigramPresence.dialogColor(user, currentAccount, resourcesProvider);
+                    Theme.dialogs_onlineCirclePaint.setColor(onlineColor != 0 ? onlineColor : Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider));
                     canvas.drawCircle(left, top, dp(5) * onlineProgress, Theme.dialogs_onlineCirclePaint);
                     if (isOnline) {
                         if (onlineProgress < 1.0f) {
@@ -5734,6 +5730,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void updateMessageThumbs() {
+        if (!org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("MediaPreview")) {
+            thumbsCount = 0;
+            hasVideoThumb = false;
+            return;
+        }
         if (message == null) {
             return;
         }

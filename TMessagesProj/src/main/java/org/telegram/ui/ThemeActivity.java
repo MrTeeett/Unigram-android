@@ -118,7 +118,7 @@ import org.telegram.ui.web.WebBrowserSettings;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
@@ -2251,9 +2251,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                             result.append(ThemeColors.getStringName(i)).append("=").append(defaultColors[i]).append("\n");
                         }
                         currentFile = new File(ApplicationLoader.getFilesDirFixed(), "default_theme.attheme");
-                        FileOutputStream stream = null;
+                        OutputStream stream = null;
                         try {
-                            stream = new FileOutputStream(currentFile);
+                            stream = org.unigram.android.security.UnigramProfileFiles.output(currentFile);
                             stream.write(AndroidUtilities.getStringBytes(result.toString()));
                         } catch (Exception e) {
                             FileLog.e(e);

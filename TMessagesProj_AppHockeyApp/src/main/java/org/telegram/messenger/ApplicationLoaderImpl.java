@@ -13,7 +13,7 @@ import androidx.core.content.FileProvider;
 
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
 
-import org.telegram.messenger.regular.BuildConfig;
+import org.unigram.messenger.regular.BuildConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.AlertsCreator;

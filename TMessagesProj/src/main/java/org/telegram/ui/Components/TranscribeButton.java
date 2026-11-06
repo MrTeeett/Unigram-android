@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.transcription.UnigramLocalTranscription;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
@@ -203,6 +205,14 @@ public class TranscribeButton {
 
     public void onTap() {
         if (parent == null) {
+            return;
+        }
+        if (UnigramLocalTranscription.handles(parent.getMessageObject())) {
+            pressed = false;
+            clickedToOpen = false;
+            if (selectorDrawable != null) selectorDrawable.setState(StateSet.NOTHING);
+            UnigramLocalTranscription.toggle(parent.getMessageObject());
+            setLoading(UnigramLocalTranscription.isRunning(parent.getMessageObject()), true);
             return;
         }
         clickedToOpen = false;
@@ -660,7 +670,7 @@ public class TranscribeButton {
     }
 
     public static boolean isTranscribing(MessageObject messageObject) {
-        return (
+        return UnigramLocalTranscription.isRunning(messageObject) || (
             (transcribeOperationsByDialogPosition != null && (transcribeOperationsByDialogPosition.containsValue(messageObject) || transcribeOperationsByDialogPosition.containsKey((Integer) reqInfoHash(messageObject)))) ||
             (transcribeOperationsById != null && messageObject != null && messageObject.messageOwner != null && transcribeOperationsById.containsKey(messageObject.messageOwner.voiceTranscriptionId))
         );
@@ -854,6 +864,7 @@ public class TranscribeButton {
     }
 
     public static boolean showTranscribeLock(MessageObject messageObject) {
+        if (UnigramLocalTranscription.available(messageObject)) return false;
         if (messageObject == null || messageObject.messageOwner == null) {
             return false;
         }

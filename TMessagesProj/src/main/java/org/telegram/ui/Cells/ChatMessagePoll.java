@@ -250,6 +250,10 @@ class ChatMessagePoll {
             messageObject.checkedVotes.clear();
         }
         CharSequence questionText = new SpannableStringBuilder(title.text);
+        if (messageObject.messageOwner.translated && messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaPoll
+                && ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll.translatedQuestion != null) {
+            questionText = new SpannableStringBuilder(((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll.translatedQuestion);
+        }
         questionText = Emoji.replaceEmoji(questionText, Theme.chat_audioTitlePaint.getFontMetricsInt(), false);
         if (title.entities != null) {
             questionText = MessageObject.replaceAnimatedEmoji(questionText, title.entities, Theme.chat_audioTitlePaint.getFontMetricsInt(), true);
@@ -357,7 +361,9 @@ class ChatMessagePoll {
         int maxVote = 0;
         if (!animateAnswer && cell.pollVoteInProgress && cell.vibrateOnPollVote) {
             try {
-                cell.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (!org.unigram.android.settings.UnigramChatSettings.boolForDisplay("DisableVibration")) {
+                    cell.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                }
             } catch (Exception ignored) {}
         }
         animateAnswer = cell.attachedToWindow && (cell.pollVoteInProgress || cell.pollUnvoteInProgress);
@@ -446,6 +452,9 @@ class ChatMessagePoll {
                     }
                 }
                 CharSequence answerText = new SpannableStringBuilder(pollAnswer.text.text);
+                if (messageObject.messageOwner.translated && pollAnswer.translatedText != null && !pollAnswer.translatedText.isEmpty()) {
+                    answerText = new SpannableStringBuilder(pollAnswer.translatedText);
+                }
                 answerText = Emoji.replaceEmoji(answerText, Theme.chat_audioTitlePaint.getFontMetricsInt(), false, null, DynamicDrawableSpan.ALIGN_BOTTOM, 1.0f, emojisCount);
                 if (pollAnswer.text.entities != null) {
                     answerText = MessageObject.replaceAnimatedEmoji(answerText, pollAnswer.text.entities, Theme.chat_audioPerformerPaint.getFontMetricsInt(), true, 1.2f, emojisCount);

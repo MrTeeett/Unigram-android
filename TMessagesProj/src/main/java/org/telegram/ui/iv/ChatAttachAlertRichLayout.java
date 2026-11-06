@@ -193,7 +193,7 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
             if (edit == null) return;
             final TL_iv.RichMessage rich = edit.extractRichMessage();
             if (rich == null || rich.blocks.isEmpty()) return;
-            new AIEditorAlert(getContext(), resourcesProvider)
+            new AIEditorAlert(getContext(), currentAccount, resourcesProvider)
                 .setText(rich)
                 .setOnUseRich(edit::replaceWith)
                 .show();
@@ -337,7 +337,8 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
         }
         final ItemOptions o = ItemOptions.makeOptions(this, resourcesProvider, v, true).dontFocus();
         final ItemOptions headers = o.makeSwipeback();
-        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium();
+        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium()
+                && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR);
 
         headers.add(R.drawable.ic_ab_back, getString(R.string.Back), () -> o.closeSwipeback());
         headers.addGap();
@@ -1149,7 +1150,7 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
             final boolean premiumLocked = !MessagesController.getInstance(currentAccount).richEditorAllowed()
                 && !UserConfig.getInstance(currentAccount).isPremium();
             toolbar.getSendButton().setLocked(premiumLocked && listView.isLossy());
-            toolbar.setPremiumLocked(premiumLocked);
+            toolbar.setPremiumLocked(premiumLocked && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR));
         }
     }
 

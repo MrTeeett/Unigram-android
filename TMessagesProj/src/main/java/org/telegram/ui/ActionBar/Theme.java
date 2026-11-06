@@ -8,6 +8,8 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.unigram.android.security.UnigramProfileFiles;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -131,9 +133,9 @@ import org.telegram.ui.ThemeActivity;
 import org.telegram.ui.ThemePreviewActivity;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -422,7 +424,7 @@ public class Theme {
                     if (svg) {
                         patternBitmap = SvgHelper.getBitmap(patternPath, w, h, false, SvgHelper.ScaleMode.ByWidth);
                     } else {
-                        patternBitmap = loadScreenSizedBitmap(new FileInputStream(patternPath), 0);
+                        patternBitmap = loadScreenSizedBitmap(UnigramProfileFiles.input(patternPath), 0);
                     }
                 }
 
@@ -439,10 +441,11 @@ public class Theme {
                     paint.setAlpha((int) (255 * Math.abs(accent.patternIntensity)));
                     canvas.drawBitmap(patternBitmap, 0, 0, paint);
 
-                    FileOutputStream stream = new FileOutputStream(toFile);
+                    OutputStream stream = UnigramProfileFiles.output(toFile);
                     dst.compress(Bitmap.CompressFormat.JPEG, 87, stream);
+                    stream.close();
                 } else {
-                    FileOutputStream stream = new FileOutputStream(toFile);
+                    OutputStream stream = UnigramProfileFiles.output(toFile);
                     patternBitmap.compress(Bitmap.CompressFormat.PNG, 87, stream);
                     stream.close();
                 }
@@ -1128,9 +1131,9 @@ public class Theme {
                 }
                 result.append(key).append("=").append(color).append("\n");
             }
-            FileOutputStream stream = null;
+            OutputStream stream = null;
             try {
-                stream = new FileOutputStream(path);
+                stream = UnigramProfileFiles.output(path);
                 stream.write(AndroidUtilities.getStringBytes(result.toString()));
                 if (!TextUtils.isEmpty(wallpaperLink)) {
                     stream.write(AndroidUtilities.getStringBytes("WLS=" + wallpaperLink + "\n"));
@@ -2075,7 +2078,7 @@ public class Theme {
                 if (isBlured) {
                     bitmap = Utilities.blurWallpaper(bitmap);
                 }
-                FileOutputStream stream = new FileOutputStream(toPath);
+                OutputStream stream = UnigramProfileFiles.output(toPath);
                 bitmap.compress(patternBgGradientColor2 != 0 ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 87, stream);
                 stream.close();
                 return true;
@@ -6896,9 +6899,9 @@ public class Theme {
                 result.append(ThemeColors.getStringName(key)).append("=").append(color).append("\n");
             }
         }
-        FileOutputStream stream = null;
+        OutputStream stream = null;
         try {
-            stream = new FileOutputStream(themeInfo.pathToFile);
+            stream = UnigramProfileFiles.output(themeInfo.pathToFile);
             if (result.length() == 0 && !(wallpaperToSave instanceof BitmapDrawable) && TextUtils.isEmpty(wallpaperLink)) {
                 result.append(' ');
             }
@@ -6908,7 +6911,7 @@ public class Theme {
                 if (newTheme) {
                     try {
                         Bitmap bitmap = ((BitmapDrawable) wallpaperToSave).getBitmap();
-                        FileOutputStream wallpaperStream = new FileOutputStream(new File(ApplicationLoader.getFilesDirFixed(), Utilities.MD5(wallpaperLink) + ".wp"));
+                        OutputStream wallpaperStream = UnigramProfileFiles.output(new File(ApplicationLoader.getFilesDirFixed(), Utilities.MD5(wallpaperLink) + ".wp"));
                         bitmap.compress(Bitmap.CompressFormat.JPEG, 87, wallpaperStream);
                         wallpaperStream.close();
                     } catch (Throwable e) {
@@ -7322,7 +7325,16 @@ public class Theme {
             size = 0;
             FileLog.e(e);
         }
-        if (!file.exists() || size != 0 && file.length() != size) {
+        long fileSize = file.length();
+        if (file.exists() && org.unigram.android.security.UnigramProfileFiles.isPrivate(file)) {
+            try (org.unigram.android.security.UnigramProfileFiles.Input input = org.unigram.android.security.UnigramProfileFiles.input(file)) {
+                fileSize = input.length();
+            } catch (IOException e) {
+                fileSize = 0;
+                FileLog.e(e);
+            }
+        }
+        if (!file.exists() || size != 0 && fileSize != size) {
             try (InputStream in = ApplicationLoader.applicationContext.getAssets().open(assetName)) {
                 AndroidUtilities.copyFile(in, file);
             } catch (Exception e) {
@@ -7459,7 +7471,7 @@ public class Theme {
                 try {
                     BitmapFactory.Options options = new BitmapFactory.Options();
                     options.inJustDecodeBounds = true;
-                    BitmapFactory.decodeFile(wallpaperPath, options);
+                    UnigramProfileFiles.decodeFile(wallpaperPath, options);
                     if (options.outWidth > 0 && options.outHeight > 0) {
                         float side = 560.0f;
                         float scale = Math.min(options.outWidth / side, options.outHeight / side);
@@ -7471,7 +7483,7 @@ public class Theme {
                         }
                         options.inPreferredConfig = Bitmap.Config.ALPHA_8;
                         options.inJustDecodeBounds = false;
-                        Bitmap wallpaper = BitmapFactory.decodeFile(wallpaperPath, options);
+                        Bitmap wallpaper = UnigramProfileFiles.decodeFile(wallpaperPath, options);
                         if (wallpaper != null) {
                             if (color2 != 0 && accent != null) {
                                 MotionBackgroundDrawable wallpaperDrawable = new MotionBackgroundDrawable(backColor, color1, color2, color3, true);
@@ -7518,17 +7530,17 @@ public class Theme {
                 wallpaperDrawable.draw(canvas);
                 hasBackground = true;
             } else if (wallpaperFileOffset >= 0 || !TextUtils.isEmpty(wallpaperLink[0])) {
-                FileInputStream stream = null;
+                UnigramProfileFiles.Input stream = null;
                 File pathToWallpaper = null;
                 try {
                     BitmapFactory.Options options = new BitmapFactory.Options();
                     options.inJustDecodeBounds = true;
                     if (!TextUtils.isEmpty(wallpaperLink[0])) {
                         pathToWallpaper = new File(ApplicationLoader.getFilesDirFixed(), Utilities.MD5(wallpaperLink[0]) + ".wp");
-                        BitmapFactory.decodeFile(pathToWallpaper.getAbsolutePath(), options);
+                        UnigramProfileFiles.decodeFile(pathToWallpaper.getAbsolutePath(), options);
                     } else {
-                        stream = new FileInputStream(pathToFile);
-                        stream.getChannel().position(wallpaperFileOffset);
+                        stream = UnigramProfileFiles.input(pathToFile);
+                        stream.position(wallpaperFileOffset);
                         BitmapFactory.decodeStream(stream, null, options);
                     }
                     if (options.outWidth > 0 && options.outHeight > 0) {
@@ -7542,9 +7554,9 @@ public class Theme {
                         options.inJustDecodeBounds = false;
                         Bitmap wallpaper;
                         if (pathToWallpaper != null) {
-                            wallpaper = BitmapFactory.decodeFile(pathToWallpaper.getAbsolutePath(), options);
+                            wallpaper = UnigramProfileFiles.decodeFile(pathToWallpaper.getAbsolutePath(), options);
                         } else {
-                            stream.getChannel().position(wallpaperFileOffset);
+                            stream.position(wallpaperFileOffset);
                             wallpaper = BitmapFactory.decodeStream(stream, null, options);
                         }
                         if (wallpaper != null) {
@@ -7618,11 +7630,12 @@ public class Theme {
             }
             canvas.setBitmap(null);
 
-            String fileName = Integer.MIN_VALUE + "_" + SharedConfig.getLastLocalId() + ".jpg";
-            final File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
+            String fileName = "unigram-wallpaper-preview-" + SharedConfig.getLastLocalId() + ".jpg";
+            final File cacheFile = new File(ApplicationLoader.getFilesDirFixed(), fileName);
             try {
-                FileOutputStream stream = new FileOutputStream(cacheFile);
+                OutputStream stream = UnigramProfileFiles.output(cacheFile);
                 bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream);
+                stream.close();
                 SharedConfig.saveConfig();
                 return cacheFile.getAbsolutePath();
             } catch (Throwable e) {
@@ -7656,7 +7669,7 @@ public class Theme {
     }
 
     public static SparseIntArray getThemeFileValues(File file, String assetName, String[] wallpaperLink) {
-        FileInputStream stream = null;
+        UnigramProfileFiles.Input stream = null;
         SparseIntArray stringMap = new SparseIntArray();
         try {
             byte[] bytes = new byte[1024];
@@ -7664,7 +7677,7 @@ public class Theme {
             if (assetName != null) {
                 file = getAssetFile(assetName);
             }
-            stream = new FileInputStream(file);
+            stream = UnigramProfileFiles.input(file);
             int idx;
             int read;
             boolean finished = false;
@@ -7711,7 +7724,7 @@ public class Theme {
                 if (previousPosition == currentPosition) {
                     break;
                 }
-                stream.getChannel().position(currentPosition);
+                stream.position(currentPosition);
                 if (finished) {
                     break;
                 }
@@ -9123,6 +9136,7 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        if (key == key_divider && org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideDividers")) return Color.TRANSPARENT;
         if (SharedConfig.compactMode) {
             // compact mode swaps some message colors for its own keys, see getCompactColor
             final Integer compactColor = getCompactColor(key, null);
@@ -9620,7 +9634,7 @@ public class Theme {
                         MotionBackgroundDrawable motionBackgroundDrawable = new MotionBackgroundDrawable(backgroundColor, gradientToColor1, gradientToColor2, gradientToColor3, false);
                         BitmapFactory.Options options = new BitmapFactory.Options();
                         options.inPreferredConfig = Bitmap.Config.ALPHA_8;
-                        Bitmap patternBitmap = BitmapFactory.decodeFile(wallpaperFile.getAbsolutePath(), options);
+                        Bitmap patternBitmap = UnigramProfileFiles.decodeFile(wallpaperFile.getAbsolutePath(), options);
                         if (patternBitmap != null && patternBitmap.getConfig() != Bitmap.Config.ALPHA_8) {
                             Bitmap toRecycle = patternBitmap;
                             patternBitmap = patternBitmap.copy(Bitmap.Config.ALPHA_8, false);
@@ -9633,7 +9647,7 @@ public class Theme {
                         motionBackgroundDrawable.setPatternColorFilter(motionBackgroundDrawable.getPatternColor());
                         settings.wallpaper = motionBackgroundDrawable;
                     } else {
-                        settings.wallpaper = Drawable.createFromPath(wallpaperFile.getAbsolutePath());
+                        settings.wallpaper = UnigramProfileFiles.drawable(wallpaperFile.getAbsolutePath());
                     }
                     settings.isWallpaperMotion = wallpaperMotion;
                     settings.isPatternWallpaper = true;
@@ -9664,9 +9678,9 @@ public class Theme {
                             patternBitmap = SvgHelper.getBitmap(R.raw.default_pattern, w, h, Color.WHITE, 1f, SvgHelper.ScaleMode.ByWidth);
                         }
                         if (patternBitmap != null) {
-                            FileOutputStream stream = null;
+                            OutputStream stream = null;
                             try {
-                                stream = new FileOutputStream(wallpaperFile);
+                                stream = UnigramProfileFiles.output(wallpaperFile);
                                 Bitmap bitmap = patternBitmap.copy(Bitmap.Config.ARGB_8888, true);
                                 bitmap.compress(Bitmap.CompressFormat.PNG, 90, stream);
                                 bitmap.recycle();
@@ -9703,7 +9717,7 @@ public class Theme {
             } else if (themedWallpaperLink != null) {
                 try {
                     File pathToWallpaper = new File(ApplicationLoader.getFilesDirFixed(), Utilities.MD5(themedWallpaperLink) + ".wp");
-                    Bitmap bitmap = loadScreenSizedBitmap(new FileInputStream(pathToWallpaper), 0);
+                    Bitmap bitmap = loadScreenSizedBitmap(UnigramProfileFiles.input(pathToWallpaper), 0);
                     if (bitmap != null) {
                         settings.wallpaper = new BitmapDrawable(bitmap);
                         settings.themedWallpaper = settings.wallpaper;
@@ -9720,7 +9734,7 @@ public class Theme {
                     } else {
                         file = new File(currentTheme.pathToFile);
                     }
-                    Bitmap bitmap = loadScreenSizedBitmap(new FileInputStream(file), themedWallpaperFileOffset);
+                    Bitmap bitmap = loadScreenSizedBitmap(UnigramProfileFiles.input(file), themedWallpaperFileOffset);
                     if (bitmap != null) {
                         settings.wallpaper = settings.themedWallpaper = wallpaper = new BitmapDrawable(bitmap);
                         wallpaper.setFilterBitmap(true);
@@ -9745,7 +9759,7 @@ public class Theme {
                             if (settings.isPatternWallpaper) {
                                 File toFile = new File(ApplicationLoader.getFilesDirFixed(), overrideWallpaper.fileName);
                                 if (toFile.exists()) {
-                                    motionBackgroundDrawable.setPatternBitmap((int) (overrideWallpaper.intensity * 100), loadScreenSizedBitmap(new FileInputStream(toFile), 0));
+                                    motionBackgroundDrawable.setPatternBitmap((int) (overrideWallpaper.intensity * 100), loadScreenSizedBitmap(UnigramProfileFiles.input(toFile), 0));
                                     settings.isCustomTheme = true;
                                 }
                             }
@@ -9753,7 +9767,7 @@ public class Theme {
                         } else if (settings.isPatternWallpaper) {
                             File toFile = new File(ApplicationLoader.getFilesDirFixed(), overrideWallpaper.fileName);
                             if (toFile.exists()) {
-                                Bitmap bitmap = loadScreenSizedBitmap(new FileInputStream(toFile), 0);
+                                Bitmap bitmap = loadScreenSizedBitmap(UnigramProfileFiles.input(toFile), 0);
                                 if (bitmap != null) {
                                     settings.wallpaper = new BitmapDrawable(bitmap);
                                     settings.wallpaper.setFilterBitmap(true);
@@ -9782,7 +9796,7 @@ public class Theme {
                     } else {
                         File toFile = new File(ApplicationLoader.getFilesDirFixed(), overrideWallpaper.fileName);
                         if (toFile.exists()) {
-                            Bitmap bitmap = loadScreenSizedBitmap(new FileInputStream(toFile), 0);
+                            Bitmap bitmap = loadScreenSizedBitmap(UnigramProfileFiles.input(toFile), 0);
                             if (bitmap != null) {
                                 settings.wallpaper = new BitmapDrawable(bitmap);
                                 settings.wallpaper.setFilterBitmap(true);
@@ -9840,12 +9854,12 @@ public class Theme {
         return motionBackgroundDrawable;
     }
 
-    private static Bitmap loadScreenSizedBitmap(FileInputStream stream, int offset) {
+    private static Bitmap loadScreenSizedBitmap(UnigramProfileFiles.Input stream, int offset) {
         try {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = 1;
             opts.inJustDecodeBounds = true;
-            stream.getChannel().position(offset);
+            stream.position(offset);
             BitmapFactory.decodeStream(stream, null, opts);
             float photoW = opts.outWidth;
             float photoH = opts.outHeight;
@@ -9870,7 +9884,7 @@ public class Theme {
             } else {
                 opts.inSampleSize = (int) scaleFactor;
             }
-            stream.getChannel().position(offset);
+            stream.position(offset);
             Bitmap bitmap = BitmapFactory.decodeStream(stream, null, opts);
             if (bitmap.getWidth() < w_filter || bitmap.getHeight() < h_filter) {
                 float scale = Math.max((float) w_filter / bitmap.getWidth(), (float) h_filter / bitmap.getHeight());
@@ -9965,11 +9979,11 @@ public class Theme {
             offset = themedWallpaperFileOffset;
         }
         if (file != null) {
-            FileInputStream stream = null;
+            UnigramProfileFiles.Input stream = null;
             try {
                 int currentPosition = 0;
-                stream = new FileInputStream(file);
-                stream.getChannel().position(offset);
+                stream = UnigramProfileFiles.input(file);
+                stream.position(offset);
                 BitmapFactory.Options opts = new BitmapFactory.Options();
                 int scaleFactor = 1;
                 if (thumb) {

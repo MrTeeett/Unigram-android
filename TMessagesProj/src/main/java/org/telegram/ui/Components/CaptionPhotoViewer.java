@@ -136,7 +136,7 @@ public class CaptionPhotoViewer extends CaptionContainerView {
         aiButton.setScaleY(0.6f);
         aiButton.setOnClickListener(v -> {
             MessagesController.getGlobalMainSettings().edit().putInt("aihintshown", 3).apply();
-            new AIEditorAlert(getContext(), new DarkThemeResourceProvider())
+            new AIEditorAlert(getContext(), currentAccount, new DarkThemeResourceProvider())
                 .setText(editText.getText())
                 .setOnUse(text -> {
                     editText.setText(text);
@@ -532,7 +532,7 @@ public class CaptionPhotoViewer extends CaptionContainerView {
         final boolean show = show_;
 
         if (shownAiButton == show) return;
-        if (show) {
+        if (show && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.AI_EDITOR)) {
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;

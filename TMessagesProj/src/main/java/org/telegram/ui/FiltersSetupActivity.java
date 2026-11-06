@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.ValueAnimator;
@@ -92,6 +94,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         this.highlightTags = true;
         return this;
     }
+
+    public FiltersSetupActivity() { }
+    public FiltersSetupActivity(int account) { currentAccount = account; }
 
     public static class TextCell extends FrameLayout implements Theme.Colorable {
 
@@ -676,18 +681,18 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             }
             filtersSectionEnd = items.size();
 
-            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < getMessagesController().dialogFiltersLimitPremium ? 1 : 0)));
+            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.shared.contracts.UnigramLocalFolders.FOLDERS + 1 : getMessagesController().dialogFiltersLimitPremium) ? 1 : 0)));
         } else {
             filtersSectionStart = filtersSectionEnd = -1;
         }
-        if (dialogFilters.size() < getMessagesController().dialogFiltersLimitPremium) {
+        if (dialogFilters.size() < (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.shared.contracts.UnigramLocalFolders.FOLDERS + 1 : getMessagesController().dialogFiltersLimitPremium)) {
             items.add(ItemInner.asButton(LocaleController.getString(R.string.CreateNewFilter)));
         }
         items.add(ItemInner.asShadow(null));
         folderTagsPosition = items.size();
         showTagsRow = items.size();
         items.add(ItemInner.asCheck(LocaleController.getString(R.string.FolderShowTags)));
-        items.add(ItemInner.asShadow(!getUserConfig().isPremium() ? AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.FolderShowTagsInfoPremium), Theme.key_windowBackgroundWhiteBlueHeader, AndroidUtilities.REPLACING_TAG_TYPE_LINKBOLD, () -> {
+        items.add(ItemInner.asShadow(!(getUserConfig().isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ? AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.FolderShowTagsInfoPremium), Theme.key_windowBackgroundWhiteBlueHeader, AndroidUtilities.REPLACING_TAG_TYPE_LINKBOLD, () -> {
             presentFragment(new PremiumPreviewFragment("settings"));
         }) : LocaleController.getString(R.string.FolderShowTagsInfo)));
 
@@ -716,6 +721,13 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             return;
         }
         orderChanged = false;
+        if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+            org.unigram.android.settings.UnigramChatFolders.saveOrder(currentAccount);
+            if (done != null) {
+                done.run();
+            }
+            return;
+        }
         getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
         getMessagesStorage().saveDialogFiltersOrder();
         TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
@@ -797,7 +809,13 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 return;
             }
             if (item.viewType == VIEW_TYPE_CHECK) {
-                if (!getUserConfig().isPremium()) {
+                if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+                    org.unigram.android.settings.UnigramChatFolders.setTags(currentAccount, !getMessagesController().folderTags);
+                    ((TextCheckCell)view).setChecked(org.unigram.android.settings.UnigramChatFolders.tags(currentAccount));
+                    updateRows(true);
+                    return;
+                }
+                if (!(getUserConfig().isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount))) {
                     showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_FOLDER_TAGS, true));
                     return;
                 }
@@ -821,7 +839,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 if (filter.locked) {
                     showDialog(new LimitReachedBottomSheet(this, context, LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
                 } else {
-                    presentFragment(new FilterCreateActivity(filter));
+                    presentFragment(new FilterCreateActivity(filter, currentAccount));
                 }
             } else if (item.viewType == VIEW_TYPE_BUTTON) {
                 createFolder(getParentLayout());
@@ -847,13 +865,18 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
 
     public void createFolder(INavigationLayout navigationLayout) {
         final int count = getMessagesController().getDialogFilters().size();
+        if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) && count - 1 >= org.unigram.shared.contracts.UnigramLocalFolders.FOLDERS) {
+            org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                    org.unigram.android.settings.UnigramGhostSettings.label("Достигнут локальный лимит: 32 папки", "Local limit reached: 32 folders")).show();
+            return;
+        }
         if (
-            count - 1 >= getMessagesController().dialogFiltersLimitDefault && !getUserConfig().isPremium() ||
-            count >= getMessagesController().dialogFiltersLimitPremium
+            count - 1 >= getMessagesController().dialogFiltersLimitDefault && !(getUserConfig().isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ||
+            count >= (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount) ? org.unigram.shared.contracts.UnigramLocalFolders.FOLDERS + 1 : getMessagesController().dialogFiltersLimitPremium)
         ) {
             showDialog(new LimitReachedBottomSheet(this, getContext(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
         } else if (navigationLayout != null) {
-            navigationLayout.presentFragment(new FilterCreateActivity());
+            navigationLayout.presentFragment(new FilterCreateActivity(currentAccount));
         }
     }
 
@@ -1028,7 +1051,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                             if (filter.locked) {
                                 showDialog(new LimitReachedBottomSheet(FiltersSetupActivity.this, mContext, LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
                             } else {
-                                presentFragment(new FilterCreateActivity(filter));
+                                presentFragment(new FilterCreateActivity(filter, currentAccount));
                             }
                         });
                         options.add(R.drawable.msg_delete, LocaleController.getString(R.string.FilterDeleteItem), true, () -> {
@@ -1044,6 +1067,10 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                             builder.setMessage(LocaleController.getString(R.string.FilterDeleteAlert));
                             builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                             builder.setPositiveButton(LocaleController.getString(R.string.Delete), (dialog2, which2) -> {
+                                if (filter.unigramLocal || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+                                    if (filter.unigramLocal && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) org.unigram.android.settings.UnigramChatFolders.remove(currentAccount, filter.id);
+                                    return;
+                                }
                                 AlertDialog progressDialog = null;
                                 if (getParentActivity() != null) {
                                     progressDialog = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
@@ -1095,6 +1122,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     suggestedFilterCell.setAddOnClickListener(v -> {
                         TLRPC.TL_dialogFilterSuggested suggested = suggestedFilterCell.getSuggestedFilter();
                         MessagesController.DialogFilter filter = new MessagesController.DialogFilter();
+                        filter.unigramLocal = org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount);
                         filter.name = suggested.filter.title.text;
                         filter.entities = suggested.filter.title.entities;
                         filter.id = 2;
@@ -1200,7 +1228,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 case VIEW_TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     cell.setTextAndCheck(item.text, getMessagesController().folderTags, divider);
-                    cell.setCheckBoxIcon(!getUserConfig().isPremium() ? R.drawable.permission_locked : 0);
+                    cell.setCheckBoxIcon(!(getUserConfig().isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ? R.drawable.permission_locked : 0);
                     break;
                 }
                 case VIEW_TYPE_FILTER_SUGGESTION: {
@@ -1293,7 +1321,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         };
 
         private void resetDefaultPosition() {
-            if (UserConfig.getInstance(UserConfig.selectedAccount).isPremium()) {
+            if ((UserConfig.getInstance(currentAccount).isPremium() || org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount))) {
                 return;
             }
             ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
@@ -1343,7 +1371,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
 
     protected void onDefaultTabMoved() {
         try {
-            fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignore) {}
         BulletinFactory.of(this).createSimpleBulletin(R.raw.filter_reorder, AndroidUtilities.replaceTags(LocaleController.formatString("LimitReachedReorderFolder", R.string.LimitReachedReorderFolder, LocaleController.getString(R.string.FilterAllChats))), LocaleController.getString(R.string.PremiumMore), Bulletin.DURATION_PROLONG, () -> {
             showDialog(new PremiumFeatureBottomSheet(FiltersSetupActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_ADVANCED_CHAT_MANAGEMENT, true));

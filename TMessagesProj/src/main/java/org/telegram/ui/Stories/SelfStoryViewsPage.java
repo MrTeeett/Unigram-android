@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -429,7 +431,7 @@ public class SelfStoryViewsPage extends FrameLayout implements Theme.Colorable, 
                 itemOptions.show();
 
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                 } catch (Exception ignore) {}
 
                 return true;

@@ -1,0 +1,108 @@
+{
+  "$schema": "../schemas/capability-catalog.schema.json",
+  "contractVersion": 1,
+  "resolutionStates": [
+    "Server",
+    "Local",
+    "Alternative",
+    "Unavailable"
+  ],
+  "capabilities": [
+    {
+      "id": "F-AI-001",
+      "symbol": "PROVIDER_REGISTRY",
+      "strategy": "local",
+      "description": "Client-side provider registry"
+    },
+    {
+      "id": "F-AI-002",
+      "symbol": "MESSAGE_TRANSLATION",
+      "strategy": "server_or_alternative",
+      "description": "Telegram translation or an explicitly selected client provider"
+    },
+    {
+      "id": "F-AI-003",
+      "symbol": "LOCAL_WHISPER",
+      "strategy": "local",
+      "description": "Offline Whisper transcription"
+    },
+    {
+      "id": "F-AI-004",
+      "symbol": "CLOUD_TRANSCRIPTION",
+      "strategy": "server_or_alternative",
+      "description": "Telegram transcription or an explicitly selected client provider"
+    },
+    {
+      "id": "F-AI-005",
+      "symbol": "AI_COMPOSE",
+      "strategy": "server_or_alternative",
+      "description": "Telegram AI compose or an explicitly selected client provider"
+    },
+    {
+      "id": "F-CRASH-001",
+      "symbol": "CRASH_EXPORT",
+      "strategy": "local",
+      "description": "Local redacted crash capture and manual export"
+    },
+    {
+      "id": "F-NET-001",
+      "symbol": "XRAY_PROXY",
+      "strategy": "local",
+      "description": "Client-managed Xray proxy"
+    },
+    {
+      "id": "F-PRIV-002",
+      "symbol": "ENDPOINT_POLICY",
+      "strategy": "local",
+      "description": "NetworkPurpose endpoint policy"
+    },
+    {
+      "id": "F-PRIV-003",
+      "symbol": "CONNECTION_LEDGER",
+      "strategy": "local",
+      "description": "Redacted local connection ledger"
+    },
+    {
+      "id": "F-PRIV-004",
+      "symbol": "STRICT_PROXY_ONLY",
+      "strategy": "local",
+      "description": "Fail-closed proxy-only networking"
+    },
+    {
+      "id": "F-PRIV-006",
+      "symbol": "PUSH_SELECTOR",
+      "strategy": "local",
+      "description": "Explicit privacy-first push provider selection"
+    },
+    {
+      "id": "F-PRIV-007",
+      "symbol": "PRIVACY_DISPLAY_PRESET",
+      "strategy": "local",
+      "description": "Deterministic privacy and streamer display preset"
+    },
+    {
+      "id": "F-SEC-001",
+      "symbol": "SECRET_STORAGE",
+      "strategy": "local",
+      "description": "Platform OS-backed secret references"
+    },
+    {
+      "id": "F-SET-001",
+      "symbol": "VERSIONED_SETTINGS",
+      "strategy": "local",
+      "description": "Versioned cross-platform settings contract"
+    },
+    {
+      "id": "F-SYNC-001",
+      "symbol": "FILE_EXPORT",
+      "strategy": "local",
+      "description": "Versioned settings file export without secrets"
+    },
+    {
+      "id": "F-SYNC-002",
+      "symbol": "SAVED_MESSAGES_SYNC",
+      "strategy": "local",
+      "description": "Encrypted Saved Messages settings transport"
+    }
+  ]
+}

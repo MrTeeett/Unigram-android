@@ -14,7 +14,7 @@
 #include "ConnectionsManager.h"
 #include "BuffersStorage.h"
 
-static int buffersCount = 0;
+// Buffer allocation and ownership are tracked per instance.
 
 NativeByteBuffer::NativeByteBuffer(uint32_t size) {
 #ifdef ANDROID

@@ -140,7 +140,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN);
+                return navigationBarHeight + (org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideBottomNavigationBar")
+                        ? 0 : dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN));
             }
         };
 
@@ -364,7 +365,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
 
             tabsView.addView(tabs[index]);
-            tabsView.setViewVisible(view, true, false);
+            tabsView.setViewVisible(view, index != INDEX_CONTACTS || !org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("MainTabsHideContacts"), false);
         }
         checkUi_callTabVisible(getUserConfig().showCallsTab, false);
 
@@ -955,7 +956,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         {
             int bottomMargin = isUpdateLayoutVisible ? (navigationBarHeight + updateLayoutHeight) : 0;
-            if (tabletLayout) {
+            if (tabletLayout && !org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideBottomNavigationBar")) {
                 bottomMargin = Math.max(bottomMargin, navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
             }
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
@@ -1093,6 +1094,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_tabsPosition() {
+        if (org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("HideBottomNavigationBar")) {
+            tabsViewWrapper.setVisibility(View.GONE);
+            return;
+        }
+        tabsViewWrapper.setVisibility(View.VISIBLE);
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int normalY = -(updateLayoutHeight);

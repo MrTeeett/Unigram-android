@@ -786,7 +786,13 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
                     GroupCreateSpan span = selectedContacts.get(id);
                     spansContainer.removeSpan(span);
                 } else {
-                    if (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitDefault) || selectedCount >= MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitPremium) {
+                    boolean unigramLocalFilter = type == TYPE_FILTER && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount);
+                    if (unigramLocalFilter && !(object instanceof String) && selectedCount >= org.unigram.shared.contracts.UnigramLocalFolders.PEERS) {
+                        org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                                org.unigram.android.settings.UnigramGhostSettings.label("Достигнут локальный лимит: 200 чатов", "Local limit reached: 200 chats")).show();
+                        return;
+                    }
+                    if (!unigramLocalFilter && (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= ((type == TYPE_FILTER && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ? org.unigram.shared.contracts.UnigramLocalFolders.PEERS : MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitDefault)) || selectedCount >= ((type == TYPE_FILTER && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ? org.unigram.shared.contracts.UnigramLocalFolders.PEERS : MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitPremium))) {
                         LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, context, LimitReachedBottomSheet.TYPE_CHATS_IN_FOLDER, currentAccount, null);
                         limitReachedBottomSheet.setCurrentValue(selectedCount);
                         showDialog(limitReachedBottomSheet);
@@ -1043,7 +1049,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
 
     private void updateHint() {
         if (type == TYPE_FILTER) {
-            int limit = getUserConfig().isPremium() ? getMessagesController().dialogFiltersChatsLimitPremium : getMessagesController().dialogFiltersChatsLimitDefault;
+            int limit = (type == TYPE_FILTER && org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) ? org.unigram.shared.contracts.UnigramLocalFolders.PEERS : getUserConfig().isPremium() ? getMessagesController().dialogFiltersChatsLimitPremium : getMessagesController().dialogFiltersChatsLimitDefault;
             if (selectedCount == 0) {
                 actionBar.setSubtitle(formatString("MembersCountZero", R.string.MembersCountZero, LocaleController.formatPluralString("Chats", limit)));
             } else {

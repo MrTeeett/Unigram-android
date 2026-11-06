@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.Premium;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static android.graphics.Canvas.ALL_SAVE_FLAG;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -478,7 +480,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     if (!wasHaptic) {
                         wasHaptic = true;
                         try {
-                            limitIcon.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!UnigramChatSettings.bool("DisableVibration")) limitIcon.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         } catch (Exception ignored) {}
                     }
                     limitIcon.setRotation(limitIconRotation + (v - 1f) * 60);

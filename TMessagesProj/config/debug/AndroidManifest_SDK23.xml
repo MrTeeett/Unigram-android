@@ -51,8 +51,8 @@
         <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
 
+        <!-- Unigram: analytics stay disabled; dependency manifests do not declare these components. -->
         <receiver
-            tools:replace="android:enabled"
             android:name="com.google.android.gms.measurement.AppMeasurementReceiver"
             android:enabled="false"
             android:exported="false">
@@ -62,7 +62,6 @@
         </receiver>
 
         <service
-            tools:replace="android:enabled"
             android:name="com.google.android.gms.measurement.AppMeasurementService"
             android:enabled="false"
             android:exported="false" />

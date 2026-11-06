@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.annotation.SuppressLint;
 import android.content.ClipDescription;
 import android.content.Context;
@@ -12351,7 +12353,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         public MessageObject replyToMsg;
         public MessageObject replyToTopMsg;
         public TLRPC.WebPage webPage;
-        public boolean searchLinks = true;
+        public boolean searchLinks = !UnigramChatSettings.bool("DisableLinkPreviewByDefault");
         public MessageObject retryMessageObject;
         public ArrayList<TLRPC.MessageEntity> entities;
         public TLRPC.ReplyMarkup replyMarkup;

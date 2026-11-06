@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx.invalid/contracts/v1/capability-catalog.schema.json",
+  "title": "NX capability catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "resolutionStates", "capabilities"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "contractVersion": { "const": 1 },
+    "resolutionStates": {
+      "type": "array",
+      "prefixItems": [
+        { "const": "Server" },
+        { "const": "Local" },
+        { "const": "Alternative" },
+        { "const": "Unavailable" }
+      ],
+      "items": false,
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "symbol", "strategy", "description"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^F-[A-Z]+-[0-9]{3}$" },
+          "symbol": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+          "strategy": {
+            "enum": ["local", "server_only", "server_or_local", "server_or_alternative"]
+          },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

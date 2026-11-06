@@ -687,8 +687,8 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             nameTextView.setLeftDrawable(botVerification);
         }
         if (currentUser != null && MessagesController.getInstance(currentAccount).isPremiumUser(currentUser) && !MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
-            if (DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status) != 0) {
-                emojiStatus.set(DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status), false);
+            if (DialogObject.getEmojiStatusDocumentId(UserObject.getEmojiStatus(currentUser)) != 0) {
+                emojiStatus.set(DialogObject.getEmojiStatusDocumentId(UserObject.getEmojiStatus(currentUser)), false);
                 emojiStatus.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
                 nameTextView.setRightDrawable(emojiStatus);
             } else {

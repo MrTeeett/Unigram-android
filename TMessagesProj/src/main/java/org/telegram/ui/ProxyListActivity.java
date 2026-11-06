@@ -40,6 +40,9 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.unigram.android.proxy.UnigramXray;
+import org.unigram.android.proxy.UnigramXrayActivity;
+import org.unigram.android.proxy.UnigramXrayUi;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.DownloadController;
@@ -75,6 +78,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
+import java.util.HashSet;
 
 public class ProxyListActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private final static boolean IS_PROXY_ROTATION_AVAILABLE = true;
@@ -105,6 +110,41 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationTimeoutInfoRow;
     private int deleteAllRow;
 
+    private int xrayStartRow, xrayEndRow, subscriptionsRow, xrayCheckRow;
+    private ArrayList<UnigramXrayUi.Node> xrayNodes = new ArrayList<>();
+    private final HashMap<String, Long> xrayRowIds = new HashMap<>();
+    private long nextXrayRowId = Long.MIN_VALUE;
+    private boolean xrayRefreshScheduled;
+    private boolean xrayResumed;
+    private boolean checkNewProxiesOnResume;
+    private final Runnable xrayRefreshTask = () -> {
+        xrayRefreshScheduled = false;
+        if (!xrayResumed || listAdapter == null || layoutManager == null) return;
+        int first = layoutManager.findFirstVisibleItemPosition();
+        View anchor = layoutManager.findViewByPosition(first);
+        long anchorId = first >= 0 && first < listAdapter.getItemCount() ? listAdapter.getItemId(first) : 0;
+        int offset = anchor == null ? 0 : anchor.getTop();
+        useProxySettings = MessagesController.getGlobalMainSettings().getBoolean("proxy_enabled", false)
+                || UnigramXray.enabled() || UnigramXray.active();
+        updateRows(true, false);
+        if (checkNewProxiesOnResume) {
+            checkNewProxiesOnResume = false;
+            checkProxyList(true);
+        }
+        for (int i = 0; anchor != null && i < rowCount; i++) {
+            if (listAdapter.getItemId(i) == anchorId) {
+                layoutManager.scrollToPositionWithOffset(i, offset);
+                break;
+            }
+        }
+    };
+    private final Runnable xrayListener = () -> {
+        if (xrayResumed && !xrayRefreshScheduled) {
+            xrayRefreshScheduled = true;
+            AndroidUtilities.runOnUIThread(xrayRefreshTask);
+        }
+    };
+
     private ItemTouchHelper itemTouchHelper;
     private ActionBarMenuItem shareMenuItem;
     private ActionBarMenuItem deleteMenuItem;
@@ -112,6 +152,12 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private List<SharedConfig.ProxyInfo> selectedItems = new ArrayList<>();
     private List<SharedConfig.ProxyInfo> proxyList = new ArrayList<>();
     private boolean wasCheckedAllList;
+
+    private boolean isCurrentProxy(SharedConfig.ProxyInfo info) {
+        SharedConfig.ProxyInfo current = SharedConfig.currentProxy;
+        return info != null && current != null && !UnigramXray.enabled() && !UnigramXray.active()
+                && info.settings.equals(current.settings);
+    }
 
     public class TextDetailProxyCell extends FrameLayout implements Theme.Colorable {
 
@@ -138,6 +184,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         private TextView valueTextView;
         private ImageView checkImageView;
         private SharedConfig.ProxyInfo currentInfo;
+        private UnigramXrayUi.Node xrayNode;
         private Drawable checkDrawable;
 
         private CheckBox2 checkBox;
@@ -176,7 +223,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             checkImageView.setScaleType(ImageView.ScaleType.CENTER);
             checkImageView.setContentDescription(getString(R.string.Edit));
             addView(checkImageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 8, 8, 8, 0));
-            checkImageView.setOnClickListener(v -> presentFragment(new ProxySettingsActivity(currentInfo)));
+            checkImageView.setOnClickListener(v -> {
+                if (xrayNode != null) UnigramXrayUi.nodeActions(ProxyListActivity.this, xrayNode.key);
+                else if (currentInfo != null) presentFragment(new ProxySettingsActivity(currentInfo));
+            });
 
             checkBox = new CheckBox2(context, 21);
             checkBox.setColor(Theme.key_checkbox, Theme.key_radioBackground, Theme.key_checkboxCheck);
@@ -193,15 +243,52 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
 
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
+            xrayNode = null;
             textView.setText(proxyInfo.settings.getType() == ProxySettings.Type.WEB
                     ? proxyInfo.settings.getAddress() + " (WEB)"
                     : proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort());
             currentInfo = proxyInfo;
+            updateStatus();
+        }
+
+        public void setXray(UnigramXrayUi.Node node) {
+            currentInfo = null;
+            xrayNode = node;
+            textView.setText(node.name);
+            setSelectionEnabled(false, false);
+            setItemSelected(false, false);
+            updateStatus();
         }
 
         public void updateStatus() {
+            if (xrayNode != null) {
+                boolean selected = xrayNode.key.equals(UnigramXray.selected()) && (UnigramXray.enabled() || UnigramXray.active());
+                Integer ping = UnigramXray.delay(xrayNode.key);
+                String status = UnigramXrayUi.nodeLabel(xrayNode.key, xrayNode.edited);
+                int colorKey = ping != null && ping >= 0 ? Theme.key_windowBackgroundWhiteGreenText
+                        : ping != null && ping != -3 ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteGrayText2;
+                if (selected && !UnigramXray.checking()) {
+                    if (UnigramXray.active()) {
+                        boolean connected = currentConnectionState == ConnectionsManager.ConnectionStateConnected
+                                || currentConnectionState == ConnectionsManager.ConnectionStateUpdating;
+                        status = getString(connected ? R.string.Connected : R.string.Connecting);
+                        if (connected && ping != null && ping >= 0) status += ", " + LocaleController.formatString("Ping", R.string.Ping, ping);
+                        colorKey = connected ? Theme.key_windowBackgroundWhiteBlueText6 : Theme.key_windowBackgroundWhiteGrayText2;
+                    } else {
+                        status = getString("start_failed".equals(UnigramXray.status()) ? R.string.Unavailable : R.string.Connecting);
+                        colorKey = "start_failed".equals(UnigramXray.status()) ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteGrayText2;
+                    }
+                }
+                valueTextView.setText("Xray · " + status);
+                color = Theme.getColor(colorKey);
+                valueTextView.setTag(colorKey);
+                valueTextView.setTextColor(color);
+                setChecked(selected);
+                return;
+            }
+            if (currentInfo == null) return;
             int colorKey;
-            if (SharedConfig.currentProxy == currentInfo && useProxySettings) {
+            if (isCurrentProxy(currentInfo) && useProxySettings) {
                 if (currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating) {
                     colorKey = Theme.key_windowBackgroundWhiteBlueText6;
                     if (currentInfo.ping != 0) {
@@ -362,7 +449,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
 
         final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        useProxySettings = preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
+        useProxySettings = (preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty()) || UnigramXray.enabled() || UnigramXray.active();
 
         updateRows(true);
 
@@ -371,6 +458,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
     @Override
     public void onFragmentDestroy() {
+        xrayResumed = false;
+        UnigramXray.removeListener(xrayListener);
+        AndroidUtilities.cancelRunOnUIThread(xrayRefreshTask);
         super.onFragmentDestroy();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyChangedByRotation);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxySettingsChanged);
@@ -416,6 +506,16 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         listView.setAdapter(listAdapter);
         listView.setOnItemClickListener((view, position) -> {
             if (position == useProxyRow) {
+                if (UnigramXray.enabled() || UnigramXray.active()) {
+                    UnigramXray.setEnabled(false);
+                    useProxySettings = false;
+                    MessagesController.getGlobalMainSettings().edit().putBoolean("proxy_enabled", false)
+                            .putBoolean("proxy_enabled_calls", false).commit();
+                    ConnectionsManager.setProxySettings(false, null);
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+                    xrayListener.run();
+                    return;
+                }
                 if (SharedConfig.currentProxy == null) {
                     if (!proxyList.isEmpty()) {
                         SharedConfig.currentProxy = proxyList.get(0);
@@ -426,11 +526,13 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             editor.commit();
                         }
                     } else {
-                        presentFragment(new ProxySettingsActivity());
+                        if (!xrayNodes.isEmpty()) UnigramXrayUi.select(xrayNodes.get(0));
+                        else UnigramXrayUi.addProxy(ProxyListActivity.this);
                         return;
                     }
                 }
                 useProxySettings = !useProxySettings;
+                if (!useProxySettings && UnigramXray.automatic()) UnigramXray.setEnabled(false);
                 updateRows(true);
 
                 SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -467,6 +569,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     return;
                 }
                 SharedConfig.ProxyInfo info = proxyList.get(position - proxyStartRow);
+                if (UnigramXray.enabled() || UnigramXray.active() || UnigramXray.automatic()) UnigramXray.setEnabled(false);
                 useProxySettings = true;
                 SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
                 info.settings.toSharedPreferences(editor);
@@ -488,8 +591,14 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCheckCell.setChecked(true);
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
+            } else if (position >= xrayStartRow && position < xrayEndRow) {
+                if (selectedItems.isEmpty()) UnigramXrayUi.select(xrayNodes.get(position - xrayStartRow));
+            } else if (position == subscriptionsRow) {
+                presentFragment(new UnigramXrayActivity());
+            } else if (position == xrayCheckRow) {
+                if (selectedItems.isEmpty() && !UnigramXray.busy()) UnigramXrayUi.checkNodes(ProxyListActivity.this, null);
             } else if (position == proxyAddRow) {
-                presentFragment(new ProxySettingsActivity());
+                UnigramXrayUi.addProxy(ProxyListActivity.this);
             } else if (position == deleteAllRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setMessage(getString(R.string.DeleteAllProxiesConfirm));
@@ -518,6 +627,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
         });
         listView.setOnItemLongClickListener((view, position) -> {
+            if (position >= xrayStartRow && position < xrayEndRow) {
+                UnigramXrayUi.nodeActions(ProxyListActivity.this, xrayNodes.get(position - xrayStartRow).key);
+                return true;
+            }
             if (position >= proxyStartRow && position < proxyEndRow) {
                 listAdapter.toggleSelected(position);
                 return true;
@@ -610,9 +723,13 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     private void updateRows(boolean notify) {
+        updateRows(notify, true);
+    }
+
+    private void updateRows(boolean notify, boolean checkNativeProxies) {
         rowCount = 0;
         useProxyRow = rowCount++;
-        if (useProxySettings && SharedConfig.currentProxy != null && SharedConfig.proxyList.size() > 1 && IS_PROXY_ROTATION_AVAILABLE) {
+        if (!UnigramXray.enabled() && !UnigramXray.active() && useProxySettings && SharedConfig.currentProxy != null && SharedConfig.proxyList.size() > 1 && IS_PROXY_ROTATION_AVAILABLE) {
             rotationRow = rowCount++;
             if (SharedConfig.proxyRotationEnabled) {
                 rotationTimeoutRow = rowCount++;
@@ -673,23 +790,39 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             proxyStartRow = -1;
             proxyEndRow = -1;
         }
+        xrayNodes = UnigramXrayUi.nodes();
+        xrayStartRow = rowCount;
+        rowCount += xrayNodes.size();
+        xrayEndRow = rowCount;
+        HashSet<String> xrayKeys = new HashSet<>();
+        for (UnigramXrayUi.Node node : xrayNodes) {
+            xrayKeys.add(node.key);
+            if (!xrayRowIds.containsKey(node.key)) xrayRowIds.put(node.key, nextXrayRowId++);
+        }
+        xrayRowIds.keySet().retainAll(xrayKeys);
         proxyAddRow = rowCount++;
+        subscriptionsRow = rowCount++;
+        xrayCheckRow = xrayNodes.isEmpty() ? -1 : rowCount++;
         proxyShadowRow = rowCount++;
         if (proxyList.size() >= 10) {
             deleteAllRow = rowCount++;
         } else {
             deleteAllRow = -1;
         }
-        checkProxyList();
+        if (checkNativeProxies) checkProxyList();
         if (notify && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }
     }
 
     private void checkProxyList() {
+        checkProxyList(false);
+    }
+
+    private void checkProxyList(boolean onlyNew) {
         for (int a = 0, count = proxyList.size(); a < count; a++) {
             final SharedConfig.ProxyInfo proxyInfo = proxyList.get(a);
-            if (proxyInfo.checking || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000) {
+            if (proxyInfo.checking || onlyNew && proxyInfo.availableCheckTime != 0 || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000) {
                 continue;
             }
             proxyInfo.checking = true;
@@ -716,30 +849,46 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     @Override
     public void onResume() {
         super.onResume();
-        if (listAdapter != null) {
-            listAdapter.notifyDataSetChanged();
-        }
+        xrayResumed = true;
+        currentConnectionState = ConnectionsManager.getInstance(currentAccount).getConnectionState();
+        checkNewProxiesOnResume = true;
+        UnigramXray.addListener(xrayListener);
+        xrayListener.run();
+    }
+
+    @Override
+    public void onPause() {
+        xrayResumed = false;
+        checkNewProxiesOnResume = false;
+        UnigramXray.removeListener(xrayListener);
+        AndroidUtilities.cancelRunOnUIThread(xrayRefreshTask);
+        xrayRefreshScheduled = false;
+        super.onPause();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (!xrayResumed) return;
         if (id == NotificationCenter.proxyChangedByRotation) {
             listView.forAllChild(view -> {
                 RecyclerView.ViewHolder holder = listView.getChildViewHolder(view);
                 if (holder.itemView instanceof TextDetailProxyCell) {
                     TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
-                    cell.setChecked(cell.currentInfo == SharedConfig.currentProxy);
+                    if (cell.xrayNode == null) cell.setChecked(isCurrentProxy(cell.currentInfo));
                     cell.updateStatus();
                 }
             });
 
             updateRows(false);
         } else if (id == NotificationCenter.proxySettingsChanged) {
-            updateRows(true);
+            useProxySettings = MessagesController.getGlobalMainSettings().getBoolean("proxy_enabled", false) || UnigramXray.enabled() || UnigramXray.active();
+            updateRows(true, false);
+            checkProxyList(true);
         } else if (id == NotificationCenter.didUpdateConnectionState) {
             int state = ConnectionsManager.getInstance(account).getConnectionState();
             if (currentConnectionState != state) {
                 currentConnectionState = state;
+                xrayListener.run();
                 if (listView != null && SharedConfig.currentProxy != null) {
                     int idx = proxyList.indexOf(SharedConfig.currentProxy);
                     if (idx >= 0) {
@@ -751,7 +900,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     }
 
                     if (currentConnectionState == ConnectionsManager.ConnectionStateConnected) {
-                        updateRows(true);
+                        updateRows(true, false);
                     }
                 }
             }
@@ -780,7 +929,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     }
                 }
                 if (!checking) {
-                    updateRows(true);
+                    updateRows(true, false);
                 }
             }
         }
@@ -793,7 +942,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             VIEW_TYPE_TEXT_CHECK = 3,
             VIEW_TYPE_INFO = 4,
             VIEW_TYPE_PROXY_DETAIL = 5,
-            VIEW_TYPE_SLIDE_CHOOSER = 6;
+            VIEW_TYPE_SLIDE_CHOOSER = 6,
+            VIEW_TYPE_XRAY_DETAIL = 7;
 
         public static final int PAYLOAD_CHECKED_CHANGED = 0;
         public static final int PAYLOAD_SELECTION_CHANGED = 1;
@@ -857,7 +1007,12 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     if (position == proxyAddRow) {
-                        textCell.setText(getString(R.string.AddProxy), deleteAllRow != -1);
+                        textCell.setText(getString(R.string.AddProxy), true);
+                    } else if (position == subscriptionsRow) {
+                        textCell.setText(UnigramXrayUi.label("Настройки Xray", "Xray settings"), xrayCheckRow != -1);
+                    } else if (position == xrayCheckRow) {
+                        textCell.setText(UnigramXray.checking() ? UnigramXrayUi.label("Проверка прокси Xray…", "Testing Xray proxies…")
+                                : UnigramXrayUi.label("Проверить все прокси Xray", "Test all Xray proxies"), false);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
@@ -891,9 +1046,13 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                     SharedConfig.ProxyInfo info = proxyList.get(position - proxyStartRow);
                     cell.setProxy(info);
-                    cell.setChecked(SharedConfig.currentProxy == info);
+                    cell.setChecked(isCurrentProxy(info));
                     cell.setItemSelected(selectedItems.contains(proxyList.get(position - proxyStartRow)), false);
                     cell.setSelectionEnabled(!selectedItems.isEmpty(), false);
+                    break;
+                }
+                case VIEW_TYPE_XRAY_DETAIL: {
+                    ((TextDetailProxyCell) holder.itemView).setXray(xrayNodes.get(position - xrayStartRow));
                     break;
                 }
                 case VIEW_TYPE_SLIDE_CHOOSER: {
@@ -955,7 +1114,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            if (position == RecyclerView.NO_POSITION) return false;
+            if (position == xrayCheckRow) return selectedItems.isEmpty() && !UnigramXray.busy();
+            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == subscriptionsRow || position == deleteAllRow
+                    || position >= proxyStartRow && position < proxyEndRow || position >= xrayStartRow && position < xrayEndRow && selectedItems.isEmpty();
         }
 
         @Override
@@ -1015,6 +1177,12 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -10;
             } else if (position == rotationTimeoutInfoRow) {
                 return -11;
+            } else if (position == subscriptionsRow) {
+                return -12;
+            } else if (position == xrayCheckRow) {
+                return -13;
+            } else if (position >= xrayStartRow && position < xrayEndRow) {
+                return xrayRowIds.get(xrayNodes.get(position - xrayStartRow).key);
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return proxyList.get(position - proxyStartRow).hashCode();
             } else {
@@ -1026,7 +1194,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxyAddRow || position == subscriptionsRow || position == xrayCheckRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow) {
                 return VIEW_TYPE_TEXT_CHECK;
@@ -1036,6 +1204,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return VIEW_TYPE_SLIDE_CHOOSER;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return VIEW_TYPE_PROXY_DETAIL;
+            } else if (position >= xrayStartRow && position < xrayEndRow) {
+                return VIEW_TYPE_XRAY_DETAIL;
             } else {
                 return VIEW_TYPE_INFO;
             }

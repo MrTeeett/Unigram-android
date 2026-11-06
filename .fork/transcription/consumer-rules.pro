@@ -1,0 +1,1 @@
+-keep class org.unigram.android.transcription.LocalWhisperNative { *; }

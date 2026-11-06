@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -168,6 +170,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     private float collapsedProgress2;
     BaseFragment fragment;
     private CharSequence currentTitle;
+    private CharSequence dialogTitle;
     private boolean hasOverlayText;
     private int overlayTextId;
     private SpannableStringBuilder uploadingString;
@@ -468,7 +471,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             return;
         }
         try {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         } catch (Exception ignored) {}
         if (cell.isSelf && !storiesController.hasSelfStories()) {
             if (!MessagesController.getInstance(currentAccount).storiesEnabled()) {
@@ -635,11 +638,15 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                 LocaleController.formatPluralString("Stories", totalCount);
         }
 
+        if (TextUtils.isEmpty(currentTitle)) {
+            currentTitle = dialogTitle;
+        }
         if (!hasOverlayText) {
             titleView.setText(currentTitle, animated && !LocaleController.isRTL);
         }
 
         animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, animated);
+        checkUi_titleVisibility();
 
         miniItems.clear();
         for (int i = 0; i < items.size(); i++) {
@@ -941,12 +948,17 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             int cellWidth = dp(72);
             lastViewRight += -cellWidth + getAvatarRight(cellWidth, collapsedProgress) + dp(12);
             titleView.setTranslationX(lastViewRight);
-            titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress);
+            final float menuWidth = actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress;
+            final boolean showingDialogTitle = isDialogTitle();
+            titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + menuWidth + (showingDialogTitle ? dp(40) : 0));
 
             telegramLogoView.setTranslationX(titleView.getTranslationX() + dp(1));
             telegramLogoView.setTranslationY(bottomY - barOffset + dp(14 + FAKE_TOP_PADDING + 4.333f) + translationOffset /*titleView.getTranslationY() + dpf2(37.33f)*/);
 
-            emojiStatusView.setTranslationX(titleView.getTranslationX() - dpf2(3.33f) + telegramLogoView.getMeasuredWidth());
+            final float titleWidth = showingDialogTitle
+                    ? Math.min(titleView.width(), Math.max(0, getWidth() - lastViewRight - menuWidth - dp(40)))
+                    : telegramLogoView.getMeasuredWidth();
+            emojiStatusView.setTranslationX(titleView.getTranslationX() - dpf2(3.33f) + titleWidth);
             emojiStatusView.setTranslationY(bottomY - barOffset + dp(14 - 11 + FAKE_TOP_PADDING + 4.333f) + translationOffset);
 
             subtitleOverlayContainer.setTranslationX(titleView.getTranslationX());
@@ -1088,7 +1100,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                     public void onAnimationStart(Animator animation) {
                         super.onAnimationStart(animation);
                         try {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         } catch (Exception ignored) {}
                     }
                 });
@@ -1285,6 +1297,23 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
     EllipsizeSpanAnimator ellipsizeSpanAnimator = new EllipsizeSpanAnimator(this);
 
+    public void setDialogTitle(CharSequence title) {
+        if (TextUtils.equals(dialogTitle, title)) return;
+        final boolean replaceTitle = TextUtils.isEmpty(currentTitle) || TextUtils.equals(currentTitle, dialogTitle);
+        dialogTitle = title;
+        if (replaceTitle) {
+            currentTitle = title;
+            if (!hasOverlayText) titleView.setText(currentTitle, false);
+            animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, false);
+            checkUi_titleVisibility();
+        }
+        invalidate();
+    }
+
+    private boolean isDialogTitle() {
+        return !hasOverlayText && !TextUtils.isEmpty(dialogTitle) && TextUtils.equals(currentTitle, dialogTitle);
+    }
+
     public void setTitleOverlayText(String titleOverlayText, int textId) {
         final CharSequence subtitleToSet;
         if (textId == R.string.ConnectingToProxyWithDots) {
@@ -1318,7 +1347,8 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             titleView.setText(currentTitle, !LocaleController.isRTL);
         }
 
-        animatorHasTitleText.setValue(hasOverlayText, true);
+        animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, true);
+        checkUi_titleVisibility();
         if (hasEllipsizedText) {
             ellipsizeSpanAnimator.addView(titleView);
         } else {
@@ -2172,11 +2202,13 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     }
 
     private Drawable premiumStar;
+    private final org.unigram.android.settings.UnigramGhostBadge unigramGhostBadge = new org.unigram.android.settings.UnigramGhostBadge();
 
     public void updateStatus(TLRPC.User user, boolean animated) {
         if (statusDrawable == null || actionBar == null) {
             return;
         }
+        if (unigramGhostBadge.show(fragment, currentAccount, statusDrawable, animated, emojiStatusView)) return;
         Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
         if (emojiStatusId != null) {
             final boolean isCollectible = user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible;
@@ -2237,8 +2269,9 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             telegramLogoView.setVisibility(logoAlpha > 0 ? VISIBLE : GONE);
         }
         if (emojiStatusView != null) {
-            emojiStatusView.setAlpha(logoAlpha);
-            emojiStatusView.setVisibility(logoAlpha > 0 ? VISIBLE : GONE);
+            final float emojiAlpha = isDialogTitle() ? titleAlpha : logoAlpha;
+            emojiStatusView.setAlpha(emojiAlpha);
+            emojiStatusView.setVisibility(emojiAlpha > 0 ? VISIBLE : GONE);
         }
         if (subtitleOverlayContainer != null) {
             subtitleOverlayContainer.setAlpha(progress);

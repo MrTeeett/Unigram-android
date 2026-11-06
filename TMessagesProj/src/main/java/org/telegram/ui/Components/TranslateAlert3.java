@@ -32,6 +32,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 
+import org.unigram.android.translation.UnigramTranslationBridge;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LanguageDetector;
@@ -116,15 +117,23 @@ public class TranslateAlert3 extends BottomSheetWithRecyclerListView {
                     AndroidUtilities.addToClipboard(translated);
                 }
             } else if (item.id == 2) {
-                if (!UserConfig.getInstance(currentAccount).isPremium()) {
+                if (!UserConfig.getInstance(currentAccount).isPremium()
+                        && !UnigramTranslationBridge.hasAvailableCloudAutomaticProvider(
+                        getContext())) {
                     final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
                     if (fragment == null) return;
                     new PremiumFeatureBottomSheet(getContext(), PremiumPreviewFragment.PREMIUM_FEATURE_TRANSLATIONS, true, resourcesProvider)
                         .show();
                     return;
                 }
-                MessagesController.getInstance(currentAccount).getTranslateController().toggleTranslatingDialog(dialogId);
-                dismiss();
+                final TranslateController controller = MessagesController
+                        .getInstance(currentAccount).getTranslateController();
+                final boolean enable = !controller.isTranslatingDialog(dialogId);
+                UnigramTranslationBridge.requestAutomaticDialogToggle(
+                        getContext(), currentAccount, dialogId, enable, () -> {
+                            controller.toggleTranslatingDialog(dialogId, enable);
+                            dismiss();
+                        });
             }
         });
 

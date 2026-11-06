@@ -1,0 +1,119 @@
+schema_version: 1
+id: local-premium
+title: Local Premium, editors, quick replies and private chat organization
+catalog_ids:
+  - F-PREM-002
+platforms:
+  - android
+owners:
+  - android-settings
+owned_paths:
+  - .fork/features/local-premium.yml
+  - .fork/docs/local-premium.md
+  - .fork/tests/check_premium_contract.py
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramPremiumSettings.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramPremiumSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramQuickReplies.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramQuickRepliesActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatFolders.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramMessageFormatting.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramLocalPremium.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramQuickReply.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramLocalFolders.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramMessageTable.java
+  - .fork/tests/check_message_markdown.py
+integration_paths:
+  - .fork/tests/java/org/unigram/android/settings/UnigramSettingsTransferSelectionTest.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramBotSync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerSync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransfer.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransferActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransferSelection.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/ImageReceiver.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/UserObject.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/AppIconsSelectorCell.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/ProfileSearchCell.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/AIEditorAlert.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/CaptionPhotoViewer.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/DialogCellTags.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/ViewPagerFixed.java
+  - TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/FiltersSetupActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/SelectAnimatedEmojiDialog.java
+  - TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/iv/ChatAttachAlertRichLayout.java
+  - TMessagesProj/src/main/java/org/telegram/ui/iv/RichAIComposeSheet.java
+  - TMessagesProj/src/main/java/org/telegram/ui/iv/RichEditor.java
+  - TMessagesProj/src/main/java/org/telegram/ui/iv/RichEditorListView.java
+hooks:
+  - unigram-chats-tmessagesproj-src-main-java-org-telegram-messenger-imagereceiver-java
+  - unigram-messenger-messagescontroller
+  - unigram-general-messenger-messagesstorage
+  - unigram-premium-userobject
+  - unigram-premium-dialogsadapter
+  - unigram-premium-dialogssearchadapter
+  - unigram-premium-appiconsselectorcell
+  - unigram-general-ui-cells-dialogcell
+  - unigram-premium-profilesearchcell
+  - unigram-premium-usercell
+  - translation-chat-text-context-action
+  - unigram-premium-aieditoralert
+  - unigram-premium-captionphotoviewer
+  - translation-compose-menu
+  - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-chatattachalert-java
+  - unigram-premium-dialogcelltags
+  - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-filtertabsview-java
+  - unigram-premium-viewpagerfixed
+  - unigram-general-ui-dialogsactivity
+  - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-filtercreateactivity-java
+  - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-filterssetupactivity-java
+  - unigram-premium-peercoloractivity
+  - unigram-general-ui-profileactivity
+  - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-selectanimatedemojidialog-java
+  - unigram-premium-usersselectactivity
+  - unigram-premium-chatattachalertrichlayout
+  - unigram-premium-richaicomposesheet
+  - unigram-premium-richeditor
+  - unigram-premium-richeditorlistview
+external_endpoints: []
+dependencies:
+  - unigram-settings
+  - settings-sync
+  - chat-settings
+  - translation-providers
+  - local-transcription
+upstream_touch_budget:
+  max_files: 29
+  max_hunks: 459
+  max_added_lines: 1637
+acceptance_tests:
+  - id: local-premium-contract
+    kind: static
+    command: python3 -B .fork/tests/check_premium_contract.py
+  - id: local-premium-parity
+    kind: native
+    requirement: Run nx-shared/tools/check_premium_native.py with verified process-tree MemoryMax <= 4 GiB, swap 0 and one job.
+  - id: local-quick-replies-parity
+    kind: native
+    requirement: Run nx-shared/tools/check_quick_replies_native.py, check_local_folders_native.py and check_sync_client_native.py with the same verified resource limits.
+  - id: message-formatting-native
+    kind: native
+    requirement: Run nx-shared/tools/check_message_tables_native.py and .fork/tests/check_message_markdown.py with verified MemoryMax <= 4 GiB, swap 0 and one job.
+  - id: local-premium-runtime
+    kind: manual
+    requirement: Follow .fork/docs/local-premium.md for native appearance, local folder unread counters in all tab modes across reads/messages/mutes and local/server transitions, folders, pins, tags, transcription, editors, quick replies and both transports.

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -326,6 +328,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         default void didPressSuggestionButton() {}
 
         void needStartRecordVideo(int state, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars);
+
+        default void setVideoRecordingCameraFront(boolean front) {}
 
         void toggleVideoRecordingPause();
 
@@ -757,7 +761,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private ChatActivity.ReplyQuote replyingQuote;
     private MessageObject botMessageObject;
     private TLRPC.WebPage messageWebPage;
-    private boolean messageWebPageSearch = true;
+    private boolean messageWebPageSearch = !UnigramChatSettings.bool("DisableLinkPreviewByDefault");
     private ChatActivityEnterViewDelegate delegate;
     private TrendingStickersAlert trendingStickersAlert;
 
@@ -887,10 +891,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     private AnimatedArrowDrawable stickersArrow;
     private boolean removeEmojiViewAfterAnimation;
 
+    private Boolean pendingCameraFront;
+
     private Runnable onFinishInitCameraRunnable = new Runnable() {
         @Override
         public void run() {
             if (delegate != null) {
+                if (pendingCameraFront != null) {
+                    delegate.setVideoRecordingCameraFront(pendingCameraFront);
+                    pendingCameraFront = null;
+                }
                 delegate.needStartRecordVideo(0, true, 0, 0, 0, 0, 0);
             }
         }
@@ -930,6 +940,30 @@ public class ChatActivityEnterView extends FrameLayout implements
                         parentActivity.requestPermissions(permissions, BasePermissionsActivity.REQUEST_CODE_VIDEO_MESSAGE);
                         return;
                     }
+                }
+                if (UnigramChatSettings.integer("CameraInVideoMessages") == 2 && pendingCameraFront == null) {
+                    calledRecordRunnable = false;
+                    recordAudioVideoRunnableStarted = false;
+                    CharSequence[] cameras = UnigramChatSettings.russian()
+                            ? new CharSequence[]{"Фронтальная камера", "Основная камера"}
+                            : new CharSequence[]{"Front camera", "Rear camera"};
+                    AlertDialog cameraDialog = new AlertDialog.Builder(parentActivity, resourcesProvider)
+                            .setTitle(UnigramChatSettings.localized(UnigramChatSettings.metadata("CameraInVideoMessages").optJSONObject("title")))
+                            .setItems(cameras, (dialog, which) -> {
+                                if (delegate == null || getWindowToken() == null) return;
+                                pendingCameraFront = which == 0;
+                                isInVideoMode = true;
+                                recordAudioVideoRunnable.run();
+                                if (recordingAudioVideo) {
+                                    delegate.onSwitchRecordMode(true);
+                                    setRecordVideoButtonVisible(true, true);
+                                    sendButtonVisible = true;
+                                    startLockTransition();
+                                }
+                            }).create();
+                    if (parentFragment != null) parentFragment.showDialog(cameraDialog);
+                    else cameraDialog.show();
+                    return;
                 }
                 if (!CameraController.getInstance().isCameraInitied()) {
                     CameraController.getInstance().initCamera(onFinishInitCameraRunnable);
@@ -2876,9 +2910,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
                 }
-                delegate.didPressAttachButton();
+                if (UnigramChatSettings.bool("UseChatAttachEnterMenu")) unigramShowAttachMenu();
+                else delegate.didPressAttachButton();
             });
             attachButton.setContentDescription(getString(R.string.AccDescrAttachButton));
+            attachButton.setOnLongClickListener(v -> unigramShowQuickReplies());
             updateFieldRight(1);
         }
 
@@ -2895,7 +2931,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
             if (richDraftActive) {
                 if (richDraftMessage == null) return;
-                new AIEditorAlert(getContext(), resourcesProvider)
+                new AIEditorAlert(getContext(), currentAccount, resourcesProvider)
                     .setText(richDraftMessage)
                     .setOnUseRich(this::saveRichDraft)
                     .setOnSendRich(dialogId, (rich, scheduleDate, scheduleRepeatPeriod, notify) -> {
@@ -2915,7 +2951,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             if (messageEditText == null) return;
-            new AIEditorAlert(getContext(), resourcesProvider)
+            new AIEditorAlert(getContext(), currentAccount, resourcesProvider)
                 .setText(messageEditText.getText())
                 .setOnUse(text -> {
                     messageEditText.setText(text);
@@ -3055,6 +3091,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (recordCircle.isSendButtonVisible()) {
                         if (!hasRecordVideo || calledRecordRunnable) {
                             startedDraggingX = -1;
+                            if (UnigramChatSettings.bool("ConfirmAVMessage")) {
+                                if (hasRecordVideo && isInVideoMode()) {
+                                    CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                                    delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                } else {
+                                    MediaController.getInstance().stopRecording(2, true, 0, voiceOnce, 0);
+                                    delegate.needStartRecordAudio(0);
+                                }
+                                return true;
+                            }
                             if (hasRecordVideo && isInVideoMode()) {
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
                                     if (slideText != null) {
@@ -3116,6 +3162,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                     if (hasRecordVideo) {
                         calledRecordRunnable = false;
+                        pendingCameraFront = null;
                         recordAudioVideoRunnableStarted = true;
                         AndroidUtilities.runOnUIThread(recordAudioVideoRunnable, 150);
                     } else {
@@ -3173,10 +3220,20 @@ public class ChatActivityEnterView extends FrameLayout implements
                             } else {
                                 delegate.needShowMediaBanHint();
                             }
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                             sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
                         } else if (!hasRecordVideo || calledRecordRunnable) {
                             startedDraggingX = -1;
+                            if (UnigramChatSettings.bool("ConfirmAVMessage")) {
+                                if (hasRecordVideo && isInVideoMode()) {
+                                    CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                                    delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                } else {
+                                    MediaController.getInstance().stopRecording(2, true, 0, voiceOnce, 0);
+                                    delegate.needStartRecordAudio(0);
+                                }
+                                return true;
+                            }
                             if (hasRecordVideo && isInVideoMode()) {
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
                                     if (slideText != null) {
@@ -4211,7 +4268,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (delegate.getSendAsPeers() != null) {
                 try {
-                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {
                 }
                 if (senderSelectPopupWindow != null) {
@@ -4404,7 +4461,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                                 if (!performedHapticFeedback && value >= endY) {
                                                     performedHapticFeedback = true;
                                                     try {
-                                                        avatar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                                        if (!UnigramChatSettings.bool("DisableVibration")) avatar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                                     } catch (Exception ignored) {
                                                     }
                                                 }
@@ -4521,7 +4578,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             boolean open = !botCommandsMenuButton.isOpened();
             botCommandsMenuButton.setOpened(open);
             try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
             if (hasBotWebView()) {
                 if (open) {
@@ -4717,7 +4774,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void startLockTransition() {
         AnimatorSet animatorSet = new AnimatorSet();
         try {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
 
         ObjectAnimator translate = ObjectAnimator.ofFloat(this, "lockAnimatedTranslation", startTranslation);
@@ -4963,7 +5020,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendPopupWindow.dimBehind();
             sendButton.invalidate();
             try {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (!UnigramChatSettings.bool("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
 
             return true;
@@ -5120,6 +5177,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         ItemOptions options = ItemOptions.makeOptions(this, resourcesProvider, sendButton);
+        org.unigram.android.translation.UnigramInputTranslation.addItems(options, messageEditText, parentFragment,
+                currentAccount, dialog_id, () -> {
+                    if (messageSendPreview != null) {
+                        messageSendPreview.dismiss(false);
+                        messageSendPreview = null;
+                    }
+                });
 
         final boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
         boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
@@ -5208,7 +5272,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageSendPreview.show();
 
         try {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignore) {}
 
         return false;
@@ -6014,7 +6078,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (delegate != null) {
                     if (!ignoreTextChange) {
                         if (before > count + 1 || (count - before) > 2 || TextUtils.isEmpty(charSequence)) {
-                            messageWebPageSearch = true;
+                            messageWebPageSearch = !UnigramChatSettings.bool("DisableLinkPreviewByDefault");
                         }
                         delegate.onTextChanged(charSequence, before > count + 1 || (count - before) > 2, false);
                     }
@@ -6136,7 +6200,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean show = (show_ || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat();
 
         if (shownAiButton == show) return;
-        if (show) {
+        if (show && !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.AI_EDITOR)) {
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;
@@ -6219,6 +6283,62 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public boolean isSendButtonVisible() {
         return sendButton.getVisibility() == VISIBLE;
+    }
+
+    private void unigramShowAttachMenu() {
+        if (parentFragment == null || delegate == null || recordingAudioVideo) return;
+        ItemOptions options = ItemOptions.makeOptions(sizeNotifierLayout, resourcesProvider, attachButton);
+        options.add(R.drawable.msg_input_attach2, getString(R.string.AccDescrAttachButton), () -> delegate.didPressAttachButton());
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).enabled && !richDraftActive) {
+            options.add(R.drawable.msg_copy, org.unigram.android.settings.UnigramQuickRepliesActivity.title(), () -> unigramShowQuickReplies());
+        }
+        if (TextUtils.isEmpty(getFieldText()) && slowModeTimer <= 0 && !isEditingMessage()) {
+            options.add(R.drawable.input_mic, UnigramChatSettings.russian() ? "Записать голосовое сообщение" : "Record voice message", () -> unigramStartMenuRecording(false));
+            if (hasRecordVideo) options.add(R.drawable.input_video, UnigramChatSettings.russian() ? "Записать видеосообщение" : "Record video message", () -> unigramStartMenuRecording(true));
+        } else if (!TextUtils.isEmpty(getFieldText())) {
+            org.unigram.android.translation.UnigramInputTranslation.addItems(options, messageEditText, parentFragment,
+                    currentAccount, dialog_id, options::dismiss);
+            options.add(R.drawable.msg_link, UnigramChatSettings.russian()
+                    ? (messageWebPageSearch ? "Выключить предпросмотр ссылки" : "Включить предпросмотр ссылки")
+                    : (messageWebPageSearch ? "Disable link preview" : "Enable link preview"),
+                    () -> parentFragment.unigramSetLinkPreview(!messageWebPageSearch));
+        }
+        options.show();
+    }
+
+    private boolean unigramShowQuickReplies() {
+        if (parentFragment == null || messageEditText == null || richDraftActive || recordingAudioVideo
+                || !org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).enabled) return false;
+        final int account = currentAccount;
+        final long peer = dialog_id;
+        org.unigram.android.settings.UnigramQuickRepliesActivity.showPicker(parentFragment, account, text -> {
+            if (currentAccount != account || dialog_id != peer || messageEditText == null || richDraftActive
+                    || !messageEditText.isEnabled() || !messageEditText.isAttachedToWindow()) return;
+            int start = Math.max(0, messageEditText.getSelectionStart()), end = Math.max(0, messageEditText.getSelectionEnd());
+            start = Math.min(start, messageEditText.length());
+            end = Math.min(end, messageEditText.length());
+            int from = Math.min(start, end);
+            messageEditText.getText().replace(from, Math.max(start, end), text);
+            messageEditText.setSelection(from + text.length());
+        });
+        return true;
+    }
+
+    private void unigramStartMenuRecording(boolean video) {
+        if (parentFragment == null || delegate == null || parentActivity == null || recordingAudioVideo || slowModeTimer > 0) return;
+        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        TLRPC.UserFull user = parentFragment.getMessagesController().getUserFull(dialog_id);
+        if (chat != null && (video ? !ChatObject.canSendRoundVideo(chat) : !ChatObject.canSendVoice(chat))
+                || user != null && user.voice_messages_forbidden) { delegate.needShowMediaBanHint(); return; }
+        pendingCameraFront = null;
+        isInVideoMode = video;
+        delegate.onSwitchRecordMode(video);
+        setRecordVideoButtonVisible(video, true);
+        recordAudioVideoRunnable.run();
+        if (recordingAudioVideo) {
+            sendButtonVisible = true;
+            startLockTransition();
+        }
     }
 
     private void setRecordVideoButtonVisible(boolean visible, boolean animated) {
@@ -7004,7 +7124,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                         messageEditText.setHintText(getString("ChannelBroadcast", R.string.ChannelBroadcast), animated);
                     }
                 } else {
-                    messageEditText.setHintText(getString(R.string.TypeMessage));
+                    TLRPC.Chat hintChat = accountInstance.getMessagesController().getChat(-dialog_id);
+                    TLRPC.User hintUser = accountInstance.getMessagesController().getUser(dialog_id);
+                    String hint = getString(R.string.TypeMessage);
+                    if (UnigramChatSettings.boolForDisplay("TypeMessageHintUseGroupName")) {
+                        if (hintChat != null) hint = hintChat.title;
+                        else if (hintUser != null && !hintUser.self) hint = UserObject.getUserName(hintUser);
+                    }
+                    if (UnigramChatSettings.boolForDisplay("ShowSendAsUnderMessageHint") && delegate != null && delegate.getDefaultSendAs() != null) {
+                        TLRPC.Peer peer = delegate.getDefaultSendAs();
+                        TLRPC.Chat senderChat = accountInstance.getMessagesController().getChat(peer.channel_id);
+                        TLRPC.User senderUser = accountInstance.getMessagesController().getUser(peer.user_id);
+                        String sender = senderChat != null ? senderChat.title : senderUser != null ? UserObject.getUserName(senderUser) : "";
+                        if (!sender.isEmpty()) hint += " · " + sender;
+                    }
+                    messageEditText.setHintText(hint);
                 }
             }
         }
@@ -7730,7 +7864,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (captionLimitView != null) {
                 AndroidUtilities.shakeViewSpring(captionLimitView, 3.5f);
                 try {
-                    captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {
                 }
             }
@@ -7766,7 +7900,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (captionLimitView != null) {
                 AndroidUtilities.shakeViewSpring(captionLimitView, 3.5f);
                 try {
-                    captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!UnigramChatSettings.bool("DisableVibration")) captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {}
             }
 
@@ -7890,6 +8024,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         boolean supportsNewEntities = supportsSendingNewEntities();
         int maxLength = accountInstance.getMessagesController().getMaxMessageLength();
         if (text.length() != 0) {
+            final boolean forwardedFirst = parentFragment != null && parentFragment.unigramForwardBeforeComment(notify, scheduleDate, payStars);
+            final int commentDate = forwardedFirst && scheduleDate > 0 && scheduleDate != 0x7ffffffe ? scheduleDate + 1 : scheduleDate;
             if (delegate != null && parentFragment != null && (scheduleDate != 0) == parentFragment.isInScheduleMode()) {
                 delegate.prepareMessageSending();
             }
@@ -7963,7 +8099,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (replyToTopMsg == null && replyingTopMessage != null) {
                     replyToTopMsg = replyingTopMessage;
                 }
-                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message[0].toString(), dialog_id, replyingMessageObject, replyToTopMsg, messageWebPage, messageWebPageSearch, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, sendAnimationData, updateStickersOrder);
+                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message[0].toString(), dialog_id, replyingMessageObject, replyToTopMsg, messageWebPage, messageWebPageSearch, entities, null, null, notify, commentDate, scheduleRepeatPeriod, sendAnimationData, updateStickersOrder);
                 params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
                 params.effect_id = effectId;
                 params.payStars = payStars;
@@ -9898,6 +10034,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void setCommand(MessageObject messageObject, String command, boolean longPress, boolean username) {
+        longPress |= UnigramChatSettings.bool("DisableClickCommandToSend");
         if (command == null || getVisibility() != VISIBLE || messageEditText == null) {
             return;
         }
@@ -10807,7 +10944,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             editor = new RichEditor(richDraftMessage);
         } else {
             final CharSequence fieldText = messageEditText.getText();
-            final CharSequence initialText = parseFieldMarkdown(fieldText);
+            final CharSequence formatted = org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR)
+                    ? org.unigram.android.settings.UnigramMessageFormatting.markdown(fieldText) : null;
+            final CharSequence initialText = formatted == null ? parseFieldMarkdown(fieldText) : formatted;
             editor = new RichEditor(initialText);
             if (initialText == fieldText) {
                 int selStart = messageEditText.getSelectionStart();
@@ -11341,7 +11480,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (defPeer == null && delegate.getSendAsPeers() != null && !delegate.getSendAsPeers().peers.isEmpty()) {
             defPeer = delegate.getSendAsPeers().peers.get(0).peer;
         }
-        final boolean isVisible = !forceHide && defPeer != null
+        final boolean isVisible = !UnigramChatSettings.boolForDisplay("hideSendAsChannel") && !forceHide && defPeer != null
             && (delegate.getSendAsPeers() == null || delegate.getSendAsPeers().peers.size() > 1)
             && !isEditingMessage() && !isRecordingAudioVideo()
             && (recordedAudioPanel == null || recordedAudioPanel.getVisibility() != View.VISIBLE)
@@ -11515,7 +11654,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     botButton.setContentDescription(getString("AccDescrBotKeyboard", R.string.AccDescrBotKeyboard));
                 }
             } else {
-                if (!canShowBotsMenu) {
+                if (!canShowBotsMenu && !UnigramChatSettings.boolForDisplay("HideBotButtonInInputField")) {
                     createBotButton();
                     botButtonDrawable.setIcon(R.drawable.input_bot1, true);
                     botButton.setContentDescription(getString("AccDescrBotCommands", R.string.AccDescrBotCommands));

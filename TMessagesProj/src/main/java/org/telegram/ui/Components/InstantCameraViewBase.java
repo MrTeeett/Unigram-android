@@ -55,6 +55,19 @@ public abstract class InstantCameraViewBase extends FrameLayout {
                 : new InstantCameraView(context, delegate, resourcesProvider, isNewDesign);
     }
 
+    private Boolean nextCameraFront;
+
+    public final void setNextCameraFront(boolean front) {
+        nextCameraFront = front;
+    }
+
+    protected final boolean consumeNextCameraFront() {
+        final int mode = org.unigram.android.settings.UnigramChatSettings.integer("CameraInVideoMessages");
+        final boolean front = mode == 2 ? nextCameraFront == null || nextCameraFront : mode == 0;
+        nextCameraFront = null;
+        return front;
+    }
+
     /** Returns whether the Camera2 implementation is used: the local choice, else the server flag. */
     public static boolean isCamera2Enabled(int account) {
         return SharedSettings.roundVideoCamera2Enabled.isSet() ?

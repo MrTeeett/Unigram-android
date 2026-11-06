@@ -19,6 +19,8 @@ import androidx.core.math.MathUtils;
 
 
 
+import org.unigram.android.privacy.UnigramPrivacyPolicy;
+import org.unigram.shared.contracts.UnigramTelemetryCategory;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.MessageObject;
@@ -84,6 +86,11 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
     }
 
     public void finish() {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAllowed(UnigramTelemetryCategory.READ_METRICS)) {
+            watchers.clear();
+            pendingMetrics.clear();
+            return;
+        }
         for (int a = 0, N = watchers.size(); a < N; a++) {
             final MessageWatcher watcher = watchers.valueAt(a);
             if (watcher.visible) {
@@ -106,6 +113,10 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
         }
 
         if (!pendingMetrics.isEmpty()) {
+            if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.READ_METRICS)) {
+                pendingMetrics.clear();
+                return;
+            }
             TLRPC.TL_messages_reportReadMetrics req = new TLRPC.TL_messages_reportReadMetrics();
             req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
             req.metrics = new ArrayList<>(pendingMetrics);
@@ -121,6 +132,9 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
     private final ArrayList<TLRPC.TL_inputMessageReadMetric> pendingMetrics = new ArrayList<>();
 
     private void processCurrentFrame() {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAllowed(UnigramTelemetryCategory.READ_METRICS)) {
+            return;
+        }
         if (root == null || list == null) {
             return;
         }
@@ -338,6 +352,9 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAllowed(UnigramTelemetryCategory.READ_METRICS)) {
+            return;
+        }
         lastTime = 0;
         observer = getViewTreeObserver();
         observer.addOnPreDrawListener(this);

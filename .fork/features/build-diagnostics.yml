@@ -1,0 +1,82 @@
+schema_version: 1
+id: build-diagnostics
+title: Android build diagnostics and dependency compatibility
+platforms:
+  - android
+owners:
+  - android-foundation
+owned_paths:
+  - .gitattributes
+  - .fork/features/build-diagnostics.yml
+  - .fork/docs/build-diagnostics.md
+  - .fork/gradle/dependency-consumer-rules.pro
+integration_paths:
+  - TMessagesProj/jni/CMakeLists.txt
+  - TMessagesProj/jni/voip/webrtc/modules/utility/source/jvm_android.cc
+  - TMessagesProj/jni/voip/webrtc/video/rtp_video_stream_receiver2.h
+  - TMessagesProj/jni/voip/webrtc/video/video_source_sink_controller.cc
+  - TMessagesProj/jni/image.cpp
+  - TMessagesProj/jni/gifvideo.cpp
+  - TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp
+  - TMessagesProj/jni/tgnet/Connection.cpp
+  - TMessagesProj/jni/tgnet/ConnectionSocket.cpp
+  - TMessagesProj/jni/tgnet/Datacenter.cpp
+  - TMessagesProj/jni/tgnet/Request.cpp
+  - TMessagesProj/jni/tgnet/NativeByteBuffer.cpp
+  - TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+  - TMessagesProj/src/main/java/org/telegram/ui/ActionBar/INavigationLayout.java
+  - TMessagesProj/build.gradle
+  - build.gradle
+  - TMessagesProj/src/main/AndroidManifest.xml
+  - TMessagesProj/config/debug/AndroidManifest_SDK23.xml
+  - TMessagesProj/src/main/res/values/strings.xml
+  - TMessagesProj_App/build.gradle
+  - TMessagesProj_AppHockeyApp/build.gradle
+  - TMessagesProj_AppHuawei/build.gradle
+  - TMessagesProj_AppStandalone/build.gradle
+  - TMessagesProj_AppTests/build.gradle
+  - TMessagesProj/src/main/res/values-ko/strings.xml
+  - TMessagesProj/src/main/res/values-pt-rBR/strings.xml
+  - TMessagesProj/src/main/res/values-ru/strings.xml
+  - TMessagesProj/src/main/res/values-uk/strings.xml
+hooks:
+  - unigram-local-transcription-cmakelists-txt
+  - unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-modules-utility-source-jvm-android-cc
+  - unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-rtp-video-stream-receiver2-h
+  - unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-video-source-sink-controller-cc
+  - unigram-build-diagnostics-tmessagesproj-jni-image-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-gifvideo-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-voip-org-telegram-messenger-voip-instance-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-tgnet-connection-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-tgnet-connectionsocket-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-tgnet-datacenter-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-tgnet-request-cpp
+  - unigram-build-diagnostics-tmessagesproj-jni-tgnet-nativebytebuffer-cpp
+  - unigram-device-profile-tmessagesproj-jni-tgnet-connectionsmanager-cpp
+  - unigram-build-diagnostics-tmessagesproj-src-main-java-org-telegram-ui-actionbar-inavigationlayout-java
+  - telegram-api-gradle-config
+  - unigram-general-build-toolchain
+  - unigram-general-tmessagesproj-src-main-androidmanifest-xml
+  - unigram-build-diagnostics-tmessagesproj-config-debug-androidmanifest-sdk23-xml
+  - unigram-build-diagnostics-tmessagesproj-src-main-res-values-strings-xml
+  - unigram-device-profile-tmessagesproj-app-build-gradle
+  - unigram-device-profile-tmessagesproj-apphockeyapp-build-gradle
+  - unigram-device-profile-tmessagesproj-apphuawei-build-gradle
+  - unigram-device-profile-tmessagesproj-appstandalone-build-gradle
+  - unigram-build-diagnostics-tmessagesproj-apptests-build-gradle
+  - unigram-build-diagnostics-tmessagesproj-src-main-res-values-ko-strings-xml
+  - unigram-build-diagnostics-tmessagesproj-src-main-res-values-pt-rbr-strings-xml
+  - unigram-build-diagnostics-tmessagesproj-src-main-res-values-ru-strings-xml
+  - unigram-build-diagnostics-tmessagesproj-src-main-res-values-uk-strings-xml
+external_endpoints: []
+upstream_touch_budget:
+  max_files: 41
+  max_hunks: 256
+  max_added_lines: 345
+acceptance_tests:
+  - id: build-diagnostics-source
+    kind: static
+    requirement: Validate XML, unchanged format argument mapping and literal Stars percentages, retained manifest permissions and disabled analytics, source contracts, and the fork hook registry without compiling code.
+  - id: build-diagnostics-runtime
+    kind: manual
+    requirement: Follow .fork/docs/build-diagnostics.md on the next full APK build for all ABIs, playback and calls, image effects, plurals, Stars text and build visibility. Focused Release R8 verification is recorded separately in that document.

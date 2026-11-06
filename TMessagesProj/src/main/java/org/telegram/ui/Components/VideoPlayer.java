@@ -427,19 +427,19 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public static Quality getSavedQuality(ArrayList<Quality> qualities, MessageObject messageObject) {
-        if (messageObject == null) return null;
+        if (messageObject == null) return org.unigram.android.settings.UnigramGeneralHooks.defaultVideoQuality(qualities);
         return getSavedQuality(qualities, messageObject.getDialogId(), messageObject.getId());
     }
 
     public static Quality getSavedQuality(ArrayList<Quality> qualities, long did, int mid) {
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE);
         final String setting = preferences.getString(did + "_" + mid + "q2", "");
-        if (TextUtils.isEmpty(setting)) return null;
+        if (TextUtils.isEmpty(setting)) return org.unigram.android.settings.UnigramGeneralHooks.defaultVideoQuality(qualities);
         for (Quality q : qualities) {
             final String idx = q.width + "x" + q.height + (q.original ? "s" : "");
             if (TextUtils.equals(setting, idx)) return q;
         }
-        return null;
+        return org.unigram.android.settings.UnigramGeneralHooks.defaultVideoQuality(qualities);
     }
 
     public static void saveQuality(Quality q, MessageObject messageObject) {

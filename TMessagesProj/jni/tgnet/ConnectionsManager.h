@@ -92,7 +92,7 @@ private:
     static void *ThreadProc(void *data);
 
     void initDatacenters();
-    void loadConfig();
+    bool loadConfig();
     void saveConfig();
     void saveConfigInternal(NativeByteBuffer *buffer);
     void select();

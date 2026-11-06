@@ -1,0 +1,54 @@
+schema_version: 1
+id: message-history
+title: Deleted messages in chat, local history and encrypted server archive
+platforms:
+  - android
+owners:
+  - android-history
+owned_paths:
+  - .fork/features/message-history.yml
+  - .fork/docs/message-history.md
+  - .fork/donor-history.json
+  - TMessagesProj/src/main/java/org/unigram/android/history/UnigramDeleteOwnMessages.java
+  - TMessagesProj/src/main/java/org/unigram/android/history/UnigramHistoryActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/history/UnigramHistoryTransfer.java
+  - TMessagesProj/src/main/java/org/unigram/android/history/UnigramHistoryArchive.java
+  - TMessagesProj/src/main/java/org/unigram/android/history/UnigramMessageHistory.java
+  - .fork/tests/check_message_history.py
+  - .fork/tests/java/org/unigram/android/history/UnigramHistoryArchiveTest.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatHeader.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatMenu.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatSettingsActivity.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+  - TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatSettings.java
+hooks:
+  - unigram-messenger-messagescontroller
+  - unigram-general-messenger-messagesstorage
+  - translation-chat-text-context-action
+  - translation-message-rendering
+  - unigram-chat-message-cell
+external_endpoints:
+  - User-configured HTTPS synchronization origin (configured_sync), encrypted archive via settings-sync
+dependencies:
+  - device-profile
+  - chat-settings
+  - settings-sync
+upstream_touch_budget:
+  max_files: 5
+  max_hunks: 116
+  max_added_lines: 648
+acceptance_tests:
+  - id: message-history-archive
+    kind: host-jvm
+    command: python3 -B .fork/tests/check_message_history.py
+  - id: message-history-build
+    kind: build
+    requirement: Compile the affected native integration with one worker/job under a verified memory.max <= 4294967296 and memory.swap.max = 0.
+  - id: message-history-runtime
+    kind: manual
+    requirement: Follow .fork/docs/message-history.md for deletion, revision, bookmark, account lifetime, TTL exclusion, media, corrupt-store reset, cancellation and server error scenarios.

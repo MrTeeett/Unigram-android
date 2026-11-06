@@ -86,6 +86,9 @@ public class FilePathDatabase {
             }
             FileLog.d("files db created from_backup= " + fromBackup);
         } catch (Exception e) {
+            if (e instanceof org.unigram.android.security.UnigramDeviceProfile.LockedException) {
+                return;
+            }
             if (tryCount < 4) {
                 if (!fromBackup && restoreBackup()) {
                     createDatabase(tryCount + 1, true);

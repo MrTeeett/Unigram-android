@@ -45,6 +45,7 @@ import android.widget.TextView;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.UserConfig;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
@@ -302,13 +303,13 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
 
         final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
 
-        new TranslateAlert3(getContext(), lastFragment != null ? lastFragment.getResourceProvider() : null)
-            .setText(text)
-            .setOnUse(translatedText -> {
-                getText().replace(start, end, translatedText);
-                setSelection(start, start + translatedText.length());
-            })
-            .show();
+        final org.telegram.ui.ChatActivity chat = lastFragment instanceof org.telegram.ui.ChatActivity ? (org.telegram.ui.ChatActivity) lastFragment : null;
+        final int account = chat == null ? UserConfig.selectedAccount : chat.getCurrentAccount();
+        final long dialog = chat == null ? 0 : chat.getDialogId();
+        org.unigram.android.translation.UnigramInputTranslation.translate(this, chat, account, dialog, start, end,
+                org.unigram.android.translation.UnigramInputTranslation.inputLanguage(account, dialog),
+                org.unigram.android.translation.donor.llm.LlmConfig.isLLMTranslatorAvailable()
+                    ? org.unigram.android.translation.donor.translate.Translator.providerLLMTranslator : 0);
 
         setSelection(start, end);
     }
@@ -784,8 +785,54 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
         }
     }
 
+    private void unigramFormatSelection(boolean mention) {
+        final int start = selectionStart >= 0 ? selectionStart : getSelectionStart();
+        final int end = selectionEnd >= 0 ? selectionEnd : getSelectionEnd();
+        selectionStart = selectionEnd = -1;
+        if (start < 0 || end <= start || end > length()) return;
+        final String selected = getText().subSequence(start, end).toString();
+        EditTextBoldCursor input = new EditTextBoldCursor(getContext());
+        input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        input.setSingleLine(true);
+        input.setTextSize(18);
+        input.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(8));
+        input.setHint(mention ? "ID" : (org.unigram.android.settings.UnigramChatSettings.russian() ? "Язык (необязательно)" : "Language (optional)"));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(mention ? 20 : 32)});
+        if (mention) input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        AlertDialog dialog = new AlertDialog.Builder(getContext(), resourcesProvider)
+                .setTitle(org.unigram.android.settings.UnigramChatMenu.formattingTitle(mention ? "mention" : "code"))
+                .setView(input).setPositiveButton(LocaleController.getString(R.string.OK), null)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create();
+        dialog.setOnShowListener(d -> {
+            input.requestFocus();
+            AndroidUtilities.showKeyboard(input);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                final String value = input.getText().toString().trim();
+                if (mention) {
+                    try { if (Long.parseLong(value) <= 0) throw new NumberFormatException(); }
+                    catch (NumberFormatException e) { input.setError("ID"); return; }
+                } else if (!value.matches("[A-Za-z0-9_+#.-]{0,32}")) {
+                    input.setError(org.unigram.android.settings.UnigramChatSettings.russian() ? "Проверьте название языка" : "Check the language name");
+                    return;
+                }
+                if (end > length() || !selected.contentEquals(getText().subSequence(start, end))) { dialog.dismiss(); return; }
+                setSelection(start, end);
+                makeSelectedRegular();
+                getText().setSpan(mention
+                        ? new org.telegram.ui.Components.URLSpanUserMention(value, 3)
+                        : new CodeHighlighting.Span(true, 0, null, value, selected), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (delegate != null) delegate.onSpansChanged();
+                dialog.dismiss();
+            });
+        });
+        dialog.show();
+    }
+
     public boolean performMenuAction(int itemId) {
-        if (itemId == R.id.menu_regular) {
+        if (itemId == org.unigram.android.settings.UnigramChatMenu.FORMAT_CODE || itemId == org.unigram.android.settings.UnigramChatMenu.FORMAT_MENTION) {
+            unigramFormatSelection(itemId == org.unigram.android.settings.UnigramChatMenu.FORMAT_MENTION);
+            return true;
+        } else if (itemId == R.id.menu_regular) {
             makeSelectedRegular();
             return true;
         } else if (itemId == R.id.menu_bold) {

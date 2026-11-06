@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.FloatingDebug;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -80,7 +82,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
     private Runnable onLongPress = () -> {
         inLongPress = true;
         try {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         } catch (Exception ignored) {}
     };
 

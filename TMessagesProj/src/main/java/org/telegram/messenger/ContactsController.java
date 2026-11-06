@@ -201,14 +201,8 @@ public class ContactsController extends BaseController {
         }
 
         public static String getLetter(String first_name, String last_name) {
-            String key;
-            if (!TextUtils.isEmpty(first_name)) {
-                return first_name.substring(0, 1);
-            } else if (!TextUtils.isEmpty(last_name)) {
-                return last_name.substring(0, 1);
-            } else {
-                return "#";
-            }
+            String name = formatName(first_name, last_name);
+            return name.isEmpty() ? "#" : name.substring(0, 1);
         }
     }
 
@@ -391,7 +385,7 @@ public class ContactsController extends BaseController {
         Utilities.globalQueue.postRunnable(() -> {
             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
             try {
-                Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+                Account[] accounts = am.getAccountsByType(ApplicationLoader.getApplicationId());
                 for (int a = 0; a < accounts.length; a++) {
                     Account acc = accounts[a];
                     boolean found = false;
@@ -421,9 +415,9 @@ public class ContactsController extends BaseController {
             }
             if (getUserConfig().isClientActivated()) {
                 readContacts();
-                if (systemAccount == null) {
+                if (systemAccount == null && !org.unigram.android.settings.UnigramGeneralSettings.bool("DisableSystemAccount")) {
                     try {
-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
+                        systemAccount = new Account("" + getUserConfig().getClientUserId(), ApplicationLoader.getApplicationId());
                         am.addAccountExplicitly(systemAccount, "", null);
                     } catch (Exception ignore) {
 
@@ -437,7 +431,7 @@ public class ContactsController extends BaseController {
         try {
             systemAccount = null;
             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-            Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+            Account[] accounts = am.getAccountsByType(ApplicationLoader.getApplicationId());
             for (int a = 0; a < accounts.length; a++) {
                 Account acc = accounts[a];
                 boolean found = false;
@@ -450,7 +444,7 @@ public class ContactsController extends BaseController {
                         }
                     }
                 }
-                if (!found) {
+                if (!found || org.unigram.android.settings.UnigramGeneralSettings.bool("DisableSystemAccount")) {
                     try {
                         am.removeAccount(accounts[a], null, null);
                     } catch (Exception ignore) {
@@ -513,7 +507,7 @@ public class ContactsController extends BaseController {
                 AndroidUtilities.runOnUIThread(() -> {
                     AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
                     try {
-                        Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+                        Account[] accounts = am.getAccountsByType(ApplicationLoader.getApplicationId());
                         systemAccount = null;
                         for (int a = 0; a < accounts.length; a++) {
                             Account acc = accounts[a];
@@ -531,7 +525,7 @@ public class ContactsController extends BaseController {
 
                     }
                     try {
-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
+                        systemAccount = new Account("" + getUserConfig().getClientUserId(), ApplicationLoader.getApplicationId());
                         am.addAccountExplicitly(systemAccount, "", null);
                     } catch (Exception ignore) {
 
@@ -1010,12 +1004,12 @@ public class ContactsController extends BaseController {
             /*if (schedule) {
                 try {
                     AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-                    Account[] accounts = am.getAccountsByType("org.telegram.account");
+                    Account[] accounts = am.getAccountsByType(ApplicationLoader.getApplicationId() + ".legacy");
                     boolean recreateAccount = false;
                     if (getUserConfig().isClientActivated()) {
                         if (accounts.length != 1) {
                             FileLog.e("detected account deletion!");
-                            currentAccount = new Account(getUserConfig().getCurrentUser().phone, "org.telegram.account");
+                            currentAccount = new Account(getUserConfig().getCurrentUser().phone, ApplicationLoader.getApplicationId() + ".legacy");
                             am.addAccountExplicitly(currentAccount, "", null);
                             AndroidUtilities.runOnUIThread(new Runnable() {
                                 @Override
@@ -1628,8 +1622,8 @@ public class ContactsController extends BaseController {
                 Collections.sort(contactsArr, (tl_contact, tl_contact2) -> {
                     TLRPC.User user1 = usersDict.get(tl_contact.user_id);
                     TLRPC.User user2 = usersDict.get(tl_contact2.user_id);
-                    String name1 = UserObject.getFirstName(user1);
-                    String name2 = UserObject.getFirstName(user2);
+                    String name1 = formatName(user1);
+                    String name2 = formatName(user2);
                     return collator.compare(name1, name2);
                 });
 
@@ -1661,7 +1655,7 @@ public class ContactsController extends BaseController {
                         contactsByPhonesShortDict.put(user.phone.substring(Math.max(0, user.phone.length() - 7)), value);
                     }
 
-                    String key = UserObject.getFirstName(user);
+                    String key = formatName(user);
                     if (key.length() > 1) {
                         key = key.substring(0, 1);
                     }
@@ -1910,14 +1904,8 @@ public class ContactsController extends BaseController {
         }
         final Collator collator = getLocaleCollator();
         Collections.sort(sortedPhoneBookContacts, (contact, contact2) -> {
-            String toCompare1 = contact.first_name;
-            if (toCompare1.length() == 0) {
-                toCompare1 = contact.last_name;
-            }
-            String toCompare2 = contact2.first_name;
-            if (toCompare2.length() == 0) {
-                toCompare2 = contact2.last_name;
-            }
+            String toCompare1 = formatName(contact.first_name, contact.last_name);
+            String toCompare2 = formatName(contact2.first_name, contact2.last_name);
             return collator.compare(toCompare1, toCompare2);
         });
 
@@ -1930,8 +1918,8 @@ public class ContactsController extends BaseController {
             Collections.sort(contacts, (tl_contact, tl_contact2) -> {
                 TLRPC.User user1 = getMessagesController().getUser(tl_contact.user_id);
                 TLRPC.User user2 = getMessagesController().getUser(tl_contact2.user_id);
-                String name1 = UserObject.getFirstName(user1);
-                String name2 = UserObject.getFirstName(user2);
+                String name1 = formatName(user1);
+                String name2 = formatName(user2);
                 return collator.compare(name1, name2);
             });
         }
@@ -1946,7 +1934,7 @@ public class ContactsController extends BaseController {
                 continue;
             }
 
-            String key = UserObject.getFirstName(user);
+            String key = formatName(user);
             if (key.length() > 1) {
                 key = key.substring(0, 1);
             }
@@ -3118,7 +3106,7 @@ public class ContactsController extends BaseController {
             lastName = lastName.trim();
         }
         StringBuilder result = new StringBuilder((firstName != null ? firstName.length() : 0) + (lastName != null ? lastName.length() : 0) + 1);
-        if (LocaleController.nameDisplayOrder == 1) {
+        if (org.unigram.android.settings.UnigramGeneralSettings.integer("NameOrder") == 1) {
             if (firstName != null && firstName.length() > 0) {
                 if (maxLength > 0 && firstName.length() > maxLength + 2) {
                     return firstName.substring(0, maxLength) + "…";

@@ -1,0 +1,34 @@
+// Keep application credentials out of tracked sources. Never use sample keys.
+def appId = providers.environmentVariable('TELEGRAM_APP_ID').orNull
+def appHash = providers.environmentVariable('TELEGRAM_APP_HASH').orNull
+
+// Select a complete source: a partial environment must not pick up a different
+// application's other credential from local.properties.
+if (appId == null && appHash == null) {
+    def localProperties = new Properties()
+    def localFile = rootProject.file('local.properties')
+    if (localFile.exists()) {
+        localFile.withInputStream { localProperties.load(it) }
+    }
+    appId = localProperties.getProperty('TELEGRAM_APP_ID')
+    appHash = localProperties.getProperty('TELEGRAM_APP_HASH')
+}
+
+appId = appId?.trim()
+appHash = appHash?.trim()
+if (!appId || !appHash) {
+    throw new GradleException('Set both TELEGRAM_APP_ID and TELEGRAM_APP_HASH in the environment or root local.properties. See .fork/docs/telegram-api.md.')
+}
+if (!(appId ==~ /[1-9][0-9]{0,9}/) || appId.toLong() > Integer.MAX_VALUE) {
+    throw new GradleException('TELEGRAM_APP_ID must be a positive 32-bit integer. See .fork/docs/telegram-api.md.')
+}
+if (!(appHash ==~ /[0-9a-fA-F]{32}/)) {
+    throw new GradleException('TELEGRAM_APP_HASH must contain exactly 32 hexadecimal characters. See .fork/docs/telegram-api.md.')
+}
+
+android {
+    defaultConfig {
+        buildConfigField 'int', 'APP_ID', appId
+        buildConfigField 'String', 'APP_HASH', '"' + appHash + '"'
+    }
+}

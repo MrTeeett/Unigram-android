@@ -1,0 +1,44 @@
+schema_version: 1
+id: connection-ledger
+title: Bounded redacted Android network decision ledger
+catalog_ids:
+  - F-PRIV-003
+platforms:
+  - android
+owners:
+  - android-privacy
+namespace:
+  value: org.nx
+  status: temporary
+  decision: D-001
+owned_paths:
+  - .fork/features/connection-ledger.yml
+  - .fork/tests/test_connection_ledger.py
+  - TMessagesProj/src/main/java/org/unigram/android/network/UnigramNetworkDecisionLedger.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/unigram/android/network/UnigramNetworkGateway.java
+  - TMessagesProj/src/main/java/org/unigram/android/privacy/UnigramPrivacyPolicy.java
+hooks:
+  - optional-telemetry-crash-gateway
+  - optional-telemetry-call-debug
+  - optional-telemetry-read-metrics
+  - optional-telemetry-premium-app-log
+  - optional-telemetry-push-app-log
+  - optional-telemetry-dual-camera-app-log
+external_endpoints: []
+dependencies:
+  - feature: unigram-foundation
+upstream_touch_budget:
+  max_files: 7
+  max_hunks: 95
+  max_added_lines: 441
+acceptance_tests:
+  - id: connection-ledger-static-regression
+    kind: static
+    command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .fork/tests -v
+  - id: connection-ledger-runtime-smoke
+    kind: instrumentation
+    requirement: Actual denied optional telemetry attempts append one redacted decision, status rendering appends none, capacity remains 128 and clear resets only process-local memory and sequence.
+  - id: connection-ledger-enable-gate
+    kind: security-review
+    requirement: Before any optional transport can become allow-capable, add an explicit user consent or setting gate for ledger collection and verify disabled mode records nothing.

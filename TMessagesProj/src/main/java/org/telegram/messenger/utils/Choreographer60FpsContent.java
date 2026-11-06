@@ -11,6 +11,10 @@ import androidx.annotation.Nullable;
 
 import org.telegram.messenger.BuildConfig;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import me.vkryl.core.reference.ReferenceList;
 
 /**
@@ -51,16 +55,26 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
 
     private final Choreographer mChoreographer = Choreographer.getInstance();
 
+    /** One-shot callbacks — fired once on the next frame, then cleared. */
+    private Set<FrameCallback> mOneShot = new LinkedHashSet<>();
+    private Set<FrameCallback> mOneShotScratch = new LinkedHashSet<>();
+
     /**
      * Persistent callback groups keyed by fps.
      * All callbacks in the same group share one fixed schedule and always fire together,
      * so N animations at the same fps produce exactly one invalidate wave per period.
      */
     private final SparseArray<CallbackGroup> mGroups = new SparseArray<>();
+    private final ArrayList<CallbackGroup> mDispatchGroups = new ArrayList<>();
 
-    private final ReferenceList<Drawable> mDrawablesToInvalidate      = new ReferenceList<>();
-    private final ReferenceList<Drawable> mDrawablesToInvalidate30fps = new ReferenceList<>();
-    private final ReferenceList<View>     mViewsToInvalidate          = new ReferenceList<>();
+    private ReferenceList<Drawable> mDrawablesToInvalidate = new ReferenceList<>();
+    private ReferenceList<Drawable> mDrawableScratch = new ReferenceList<>();
+    private ReferenceList<Drawable> mDrawablesToInvalidate30fps = new ReferenceList<>();
+    private ReferenceList<Drawable> mDrawable30Scratch = new ReferenceList<>();
+    private ReferenceList<View> mViewsToInvalidate = new ReferenceList<>();
+    private ReferenceList<View> mViewScratch = new ReferenceList<>();
+    private boolean mFrameScheduled;
+    private boolean mDispatching;
 
     /** Nanoseconds accumulated since the last dispatched 60fps frame. */
     private long mAccumulatedNs;
@@ -83,19 +97,32 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         void doFrame(long frameTimeNanos);
     }
 
+    /**
+     * Schedules a one-shot callback for the next ~60 fps frame.
+     * Removed automatically after it fires.
+     */
+    public void post(FrameCallback callback) {
+        checkMainThread();
+        mOneShot.add(callback);
+        updateScheduling();
+    }
+
     public void postInvalidateDrawable(Drawable drawable) {
         checkMainThread();
         mDrawablesToInvalidate.add(drawable);
+        updateScheduling();
     }
 
     public void postInvalidateDrawable30fps(Drawable drawable) {
         checkMainThread();
         mDrawablesToInvalidate30fps.add(drawable);
+        updateScheduling();
     }
 
     public void postInvalidateView(View view) {
         checkMainThread();
         mViewsToInvalidate.add(view);
+        updateScheduling();
     }
 
     /**
@@ -118,12 +145,13 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
             return;
         }
         fps = Math.max(1, Math.min(fps, TARGET_FPS));
-        removeFrameCallbackOnce(callback); // remove from any existing group first
         CallbackGroup group = getOrCreateGroup(fps);
         if (group.runnableCallbacksOnce == null) {
             group.runnableCallbacksOnce = new ReferenceList<>();
         }
         group.runnableCallbacksOnce.add(callback);
+        removeCallback(callback, true, group);
+        updateScheduling();
     }
 
 
@@ -139,8 +167,10 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
             return;
         }
         fps = Math.max(1, Math.min(fps, TARGET_FPS));
-        removeFrameCallback(callback); // remove from any existing group first
-        getOrCreateGroup(fps).runnableCallbacks.add(callback);
+        CallbackGroup group = getOrCreateGroup(fps);
+        group.runnableCallbacks.add(callback);
+        removeCallback(callback, false, group);
+        updateScheduling();
     }
 
     /**
@@ -156,8 +186,10 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     public void addFrameCallback(FrameCallback callback, int fps) {
         checkMainThread();
         fps = Math.max(1, Math.min(fps, TARGET_FPS));
-        removeFrameCallback(callback); // remove from any existing group first
-        getOrCreateGroup(fps).callbacks.add(callback);
+        CallbackGroup group = getOrCreateGroup(fps);
+        group.callbacks.add(callback);
+        removeCallback(callback, group);
+        updateScheduling();
     }
 
     /**
@@ -169,12 +201,8 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         if (callback == null) {
             return;
         }
-        for (int i = 0; i < mGroups.size(); i++) {
-            CallbackGroup group = mGroups.valueAt(i);
-            if (group.runnableCallbacks.remove(callback)) {
-                return;
-            }
-        }
+        removeCallback(callback, false, null);
+        updateScheduling();
     }
 
     public void removeFrameCallbackOnce(Runnable callback) {
@@ -182,12 +210,8 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         if (callback == null) {
             return;
         }
-        for (int i = 0; i < mGroups.size(); i++) {
-            CallbackGroup group = mGroups.valueAt(i);
-            if (group.runnableCallbacksOnce != null && group.runnableCallbacksOnce.remove(callback)) {
-                return;
-            }
-        }
+        removeCallback(callback, true, null);
+        updateScheduling();
     }
 
     /**
@@ -199,42 +223,86 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         if (callback == null) {
             return;
         }
-        for (int i = 0; i < mGroups.size(); i++) {
-            CallbackGroup group = mGroups.valueAt(i);
-            if (group.callbacks.remove(callback)) {
-                return;
-            }
-        }
+        removeCallback(callback, null);
+        updateScheduling();
     }
 
     // ── Private implementation ────────────────────────────────────────────────
 
-    private Choreographer60FpsContent() {
-        mChoreographer.postFrameCallback(this);
+    private Choreographer60FpsContent() {}
+
+    private void removeCallback(Runnable callback, boolean once, CallbackGroup keep) {
+        for (int i = 0; i < mGroups.size(); i++) {
+            CallbackGroup group = mGroups.valueAt(i);
+            if (group == keep) continue;
+            ReferenceList<Runnable> callbacks = once ? group.runnableCallbacksOnce : group.runnableCallbacks;
+            if (callbacks != null && callbacks.remove(callback)) return;
+        }
+    }
+
+    private void removeCallback(FrameCallback callback, CallbackGroup keep) {
+        for (int i = 0; i < mGroups.size(); i++) {
+            CallbackGroup group = mGroups.valueAt(i);
+            if (group != keep && group.callbacks.remove(callback)) return;
+        }
+    }
+
+    private void updateScheduling() {
+        // Callbacks may add/remove work during dispatch. Prune only after the
+        // ReferenceList iterators finish and do not post a second root callback.
+        if (mDispatching) return;
+        for (int i = mGroups.size() - 1; i >= 0; --i) {
+            CallbackGroup group = mGroups.valueAt(i);
+            if (group.callbacks.isEmpty() && group.runnableCallbacks.isEmpty()
+                    && (group.runnableCallbacksOnce == null || group.runnableCallbacksOnce.isEmpty())) {
+                mGroups.removeAt(i);
+            }
+        }
+        boolean pending = mGroups.size() != 0 || !mOneShot.isEmpty()
+                || !mViewsToInvalidate.isEmpty() || !mDrawablesToInvalidate.isEmpty()
+                || !mDrawablesToInvalidate30fps.isEmpty();
+        if (pending) {
+            if (!mFrameScheduled) {
+                mFrameScheduled = true;
+                mChoreographer.postFrameCallback(this);
+            }
+        } else {
+            if (mFrameScheduled) mChoreographer.removeFrameCallback(this);
+            mFrameScheduled = false;
+            mLastVsyncNs = mAccumulatedNs = 0;
+            mCounter = 0;
+        }
     }
 
     @Override
     public void doFrame(long frameTimeNanos) {
-        if (mLastVsyncNs == 0) {
-            mLastVsyncNs = frameTimeNanos;
-        } else {
-            mAccumulatedNs += frameTimeNanos - mLastVsyncNs;
-            mLastVsyncNs    = frameTimeNanos;
-
-            if (mAccumulatedNs >= FRAME_INTERVAL_NS) {
-                mAccumulatedNs %= FRAME_INTERVAL_NS;
+        mFrameScheduled = false;
+        mDispatching = true;
+        try {
+            if (mLastVsyncNs == 0) {
+                mLastVsyncNs = frameTimeNanos;
                 dispatchFrame(frameTimeNanos);
+            } else {
+                mAccumulatedNs += Math.max(0, frameTimeNanos - mLastVsyncNs);
+                mLastVsyncNs = frameTimeNanos;
+                if (mAccumulatedNs >= FRAME_INTERVAL_NS) {
+                    mAccumulatedNs %= FRAME_INTERVAL_NS;
+                    dispatchFrame(frameTimeNanos);
+                }
             }
+        } finally {
+            mDispatchGroups.clear();
+            mDispatching = false;
+            updateScheduling();
         }
-
-        mChoreographer.postFrameCallback(this);
     }
 
     private void dispatchFrame(long frameTimeNanos) {
         // All groups use a fixed schedule on the same repeating 60-tick cycle.
         final long tickMask = 1L << mCounter;
-        for (int i = 0; i < mGroups.size(); i++) {
-            CallbackGroup group = mGroups.valueAt(i);
+        for (int i = 0; i < mGroups.size(); i++) mDispatchGroups.add(mGroups.valueAt(i));
+        for (int i = 0; i < mDispatchGroups.size(); i++) {
+            CallbackGroup group = mDispatchGroups.get(i);
             final boolean fire = (group.frameMask & tickMask) != 0;
             if (fire) {
                 if (group.runnableCallbacksOnce != null) {
@@ -254,22 +322,40 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
             }
         }
 
+        // One-shot callbacks.
+        Set<FrameCallback> oneShot = mOneShot;
+        mOneShot = mOneShotScratch;
+        mOneShotScratch = oneShot;
+        for (FrameCallback cb : oneShot) {
+            cb.doFrame(frameTimeNanos);
+        }
+        oneShot.clear();
+
         // View / drawable invalidations.
-        for (View view : mViewsToInvalidate) {
+        ReferenceList<View> views = mViewsToInvalidate;
+        mViewsToInvalidate = mViewScratch;
+        mViewScratch = views;
+        for (View view : views) {
             view.invalidate();
         }
-        for (Drawable drawable : mDrawablesToInvalidate) {
+        views.clear();
+        ReferenceList<Drawable> drawables = mDrawablesToInvalidate;
+        mDrawablesToInvalidate = mDrawableScratch;
+        mDrawableScratch = drawables;
+        for (Drawable drawable : drawables) {
             drawable.invalidateSelf();
         }
-        mViewsToInvalidate.clear();
-        mDrawablesToInvalidate.clear();
+        drawables.clear();
 
         // Legacy 30fps drawables.
         if (mCounter % 2 == 0) {
-            for (Drawable drawable : mDrawablesToInvalidate30fps) {
+            ReferenceList<Drawable> drawables30 = mDrawablesToInvalidate30fps;
+            mDrawablesToInvalidate30fps = mDrawable30Scratch;
+            mDrawable30Scratch = drawables30;
+            for (Drawable drawable : drawables30) {
                 drawable.invalidateSelf();
             }
-            mDrawablesToInvalidate30fps.clear();
+            drawables30.clear();
         }
 
         mCounter++;

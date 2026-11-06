@@ -1,0 +1,54 @@
+schema_version: 1
+id: unigram-foundation
+title: Unigram Android capability foundation
+catalog_ids:
+  - F-CAP-001
+  - F-HOOK-001
+platforms:
+  - android
+owners:
+  - android-foundation
+namespace:
+  value: org.unigram
+  status: permanent
+  decision: D-001
+owned_paths:
+  - .fork/README.md
+  - .fork/contracts/capabilities.v1.json
+  - .fork/contracts/capability-resolution.v1.json
+  - .fork/contracts/translation-providers.v1.json
+  - .fork/contracts.lock.json
+  - .fork/schemas/capability-catalog.schema.json
+  - .fork/schemas/settings-v1.schema.json
+  - .fork/schemas/translation-provider-catalog.schema.json
+  - .fork/tests/test_unigram_foundation.py
+  - TMessagesProj/src/main/java/org/unigram/android/features/UnigramFeatureResolver.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramCapabilityId.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramCapabilityResolution.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramConnectionLedgerEntry.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkDecision.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkDecisionReason.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkPolicy.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkPurpose.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramTelemetryCategory.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramTranslationProviderId.java
+integration_paths: []
+hooks:
+  - unigram-build-artifacts-ignore
+external_endpoints: []
+dependencies:
+  - repository: nx-shared
+    commit: de1bc1313ac189d35da8285d1a19629402d96856
+acceptance_tests:
+  - id: shared-contract-byte-identity
+    kind: static
+    command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .fork/tests -v
+  - id: capability-resolution-golden
+    kind: golden
+    requirement: Android strategy mapping resolves every shared vector deterministically.
+  - id: server-entitlement-boundary
+    kind: static
+    requirement: Only a real Telegram entitlement can resolve a server-capable feature to Server.
+  - id: upstream-touch-budget
+    kind: static
+    requirement: Foundation-owned paths remain isolated; every later upstream integration is registered in .fork/hooks.yml.

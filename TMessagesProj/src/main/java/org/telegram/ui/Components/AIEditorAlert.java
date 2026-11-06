@@ -105,6 +105,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     public static final int TAB_STYLE = 1;
     public static final int TAB_FIX = 2;
 
+    private final boolean unigramLocal;
+    private org.unigram.android.translation.UnigramTranslationRequest unigramRequest;
+    private android.content.SharedPreferences.OnSharedPreferenceChangeListener unigramSettingsListener;
+    private int unigramRequestToken;
+    private boolean unigramDismissed;
+
     private CharSequence text;
     private TL_iv.RichMessage textRich;
     private boolean translatedTextLoading;
@@ -153,11 +159,19 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     private final FrameLayout bulletinContainer;
 
     public AIEditorAlert(Context context, Theme.ResourcesProvider resourcesProvider) {
+        this(context, UserConfig.selectedAccount, resourcesProvider);
+    }
+
+    public AIEditorAlert(Context context, int account, Theme.ResourcesProvider resourcesProvider) {
         super(context, null, true, false, false, false, ActionBarType.SLIDING, resourcesProvider);
 
+        currentAccount = account;
+        unigramLocal = org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.AI_EDITOR);
         tonesController = MessagesController.getInstance(currentAccount).getTonesController();
-        tonesController.load();
-        tonesController.open = true;
+        if (!unigramLocal) {
+            tonesController.load();
+            tonesController.open = true;
+        }
 
         closeView = new ImageView(context);
         closeView.setScaleType(ImageView.ScaleType.CENTER);
@@ -174,9 +188,9 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         ThemeBind.fillBackground(tabs, Theme.createRoundRectDrawable(dp(28), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)), ThemeBind.of(Theme.key_windowBackgroundWhite), resourcesProvider);
         tabs.setRoundRadius(28);
         tabs.addTab(R.drawable.outline_ai_translate2, getString(R.string.AIEditorTabTranslate), this::selectTab);
-        tabs.addTab(R.drawable.menu_rewrite, getString(R.string.AIEditorTabStyle), this::selectTab);
-        tabs.addTab(R.drawable.menu_proofread, getString(R.string.AIEditorTabFix), this::selectTab);
-        tabs.selectTab(TAB_STYLE);
+        tabs.addTab(R.drawable.menu_rewrite, getString(R.string.AIEditorTabStyle) + (unigramLocal ? " · " + unigramPlanned() : ""), this::selectTab);
+        tabs.addTab(R.drawable.menu_proofread, getString(R.string.AIEditorTabFix) + (unigramLocal ? " · " + unigramPlanned() : ""), this::selectTab);
+        tabs.selectTab(unigramLocal ? TAB_TRANSLATE : TAB_STYLE);
         tabsContainer.addView(tabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 0, 12, 0));
 
         promptBox = new FrameLayout(context);
@@ -393,6 +407,19 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         AndroidUtilities.runOnUIThread(this::showStyleHint);
 
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.loadedAiComposeTones);
+        if (unigramLocal) {
+            unigramSettingsListener = (preferences, key) -> AndroidUtilities.runOnUIThread(() -> {
+                if (unigramDismissed) return;
+                cancelRequest();
+                translatedText = null;
+                translatedTextRich = null;
+                translatedTextLoading = false;
+                errored = false;
+                adapter.update(true);
+                updateButton();
+            });
+            org.unigram.android.translation.donor.config.ConfigItem.preferences().registerOnSharedPreferenceChangeListener(unigramSettingsListener);
+        }
     }
 
     private void updateButton() {
@@ -401,6 +428,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
 
     @Override
     public void dismiss() {
+        unigramDismissed = true;
+        cancelRequest();
+        if (unigramSettingsListener != null) {
+            org.unigram.android.translation.donor.config.ConfigItem.preferences().unregisterOnSharedPreferenceChangeListener(unigramSettingsListener);
+            unigramSettingsListener = null;
+        }
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.loadedAiComposeTones);
         if (tonesController != null) {
             tonesController.open = false;
@@ -416,6 +449,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private void updateStyles() {
+        if (unigramLocal) { styleTabs.clearTabs(); return; }
         final TL_aicompose.AiComposeTone wasSelectedTone = styleTabs.getSelectedTone();
         styleTabs.clearTabs();
         if (isRich()) {
@@ -455,6 +489,18 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     private boolean showLimit;
     private boolean buttonShowLimit;
     private void updateButton(boolean animated) {
+        if (unigramLocal) {
+            final boolean planned = tabs.getSelectedTab() != TAB_TRANSLATE;
+            final boolean ready = !planned && !loading && !errored && (isRich() ? translatedTextRich != null : translatedText != null);
+            button.setEnabled(!planned && (ready || errored));
+            sendButton.setEnabled(ready);
+            if (planned) {
+                button.setText(unigramPlanned());
+                button.setOnClickListener(null);
+                button.setLoading(false);
+                return;
+            }
+        }
         if (errored) {
             button.setText(getString(R.string.OK));
             button.setOnClickListener(v -> dismiss());
@@ -519,6 +565,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private void showStyleHint() {
+        if (unigramLocal) return;
         if (styleHint != null) {
             styleHint.hide();
             styleHint = null;
@@ -976,6 +1023,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     private boolean collapsed = true;
 
     private void toggleEmojify(View view) {
+        if (unigramLocal) return;
         emojify = !emojify;
         request();
         if (view instanceof LinearLayout) {
@@ -987,6 +1035,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private CharSequence getResultText() {
+        if (unigramLocal && (errored || tabs.getSelectedTab() != TAB_TRANSLATE)) return null;
         if (isRich()) {
             final TL_iv.RichMessage rich = getResultRich();
             return rich == null ? null : formatStyled(rich);
@@ -1008,6 +1057,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private TL_iv.RichMessage getResultRich() {
+        if (unigramLocal && (errored || tabs.getSelectedTab() != TAB_TRANSLATE)) return null;
         if (loading) return null;
         final int tab = tabs.getSelectedTab();
         if (tab == TAB_TRANSLATE) {
@@ -1043,6 +1093,14 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         adapter.itemsOffset = 1;
         adapter.whiteSectionStart();
         int tab = tabs != null ? tabs.getSelectedTab() : TAB_TRANSLATE;
+        if (unigramLocal && tab != TAB_TRANSLATE) {
+            items.add(TranslateAlert3.Header.Factory.of(3, unigramPlanned(), null, null, null));
+            items.add(TranslateAlert3.Text.Factory.of(4, org.unigram.android.settings.UnigramGhostSettings.label(
+                    "Стили, исправление текста, добавление эмодзи и локальная нейросеть появятся позже.",
+                    "Styles, proofreading, emojify and an on-device model are planned."), false, false, null, null, null));
+            adapter.whiteSectionEnd();
+            return;
+        }
         if (tab == TAB_TRANSLATE) {
             if (from_lang != null && !from_lang.equalsIgnoreCase("und")) {
                 String lng = languageName(from_lang, null, genitive);
@@ -1073,7 +1131,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                 after = to.substring(index + 2);
             }
             if (TextUtils.isEmpty(before)) lng = capitalFirst(lng);
-            items.add(TranslateAlert3.Header.Factory.of(5, before, lng + (translateToneTitle != null ? " (" + translateToneTitle + ")" : ""), after, this::onToLangMenu, emojify, this::toggleEmojify, null));
+            items.add(TranslateAlert3.Header.Factory.of(5, before, lng + (translateToneTitle != null ? " (" + translateToneTitle + ")" : ""), after, this::onToLangMenu, emojify, unigramLocal ? null : this::toggleEmojify, null));
             items.add(isRich() ? previewItem(6, translatedTextLoading || translatedTextRich == null ? textRich : translatedTextRich, translatedTextLoading) : TranslateAlert3.Text.Factory.of(translatedTextLoading ? 7 : 6, translatedText, false, false, null, null, !translatedTextLoading ? this::copyResult : null));
         } else if (tab == TAB_STYLE) {
             items.add(UItem.asCustom(styleTabs));
@@ -1103,6 +1161,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
 
     @Override
     public void show() {
+        if (unigramLocal) to_lang = org.unigram.android.translation.UnigramInputTranslation.inputLanguage(currentAccount, dialogId);
         super.show();
         if (actionBar != null) {
             actionBar.setTitle(getTitle());
@@ -1115,6 +1174,15 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private void onToLangMenu(View btn) {
+        if (unigramLocal) {
+            org.unigram.android.translation.donor.translate.Translator.showTargetLangSelect(btn, true, locale -> {
+                to_lang = locale.toLanguageTag();
+                request();
+                adapter.update(true);
+                return kotlin.Unit.INSTANCE;
+            });
+            return;
+        }
         final ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, btn);
         o.setMaxHeight(dp(450));
         o.setDrawScrim(false);
@@ -1235,6 +1303,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     private TLRPC.TL_messages_composeMessageWithAI[] lastRequest = new TLRPC.TL_messages_composeMessageWithAI[3];
     private TLRPC.TL_messages_composeRichMessageWithAI[] lastRequestRich = new TLRPC.TL_messages_composeRichMessageWithAI[3];
     private void request() {
+        if (unigramLocal) { requestUnigramTranslation(); return; }
         if (isRich()) {
             requestRich();
             return;
@@ -1477,7 +1546,75 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         adapter.update(true);
     }
 
+    private String unigramPlanned() { return org.unigram.android.settings.UnigramGhostSettings.label("Планируется", "Planned"); }
+
+    private boolean unigramRequestCurrent(int token, long accountId, boolean test) {
+        return !unigramDismissed && token == unigramRequestToken
+                && UserConfig.getInstance(currentAccount).isClientActivated()
+                && UserConfig.getInstance(currentAccount).getClientUserId() == accountId
+                && ConnectionsManager.getInstance(currentAccount).isTestBackend() == test;
+    }
+
+    private void requestUnigramTranslation() {
+        cancelRequest();
+        if (unigramDismissed || tabs.getSelectedTab() != TAB_TRANSLATE || !UserConfig.getInstance(currentAccount).isClientActivated()) {
+            errored = false;
+            translatedTextLoading = false;
+            updateButton();
+            return;
+        }
+        final int token = ++unigramRequestToken;
+        final long accountId = UserConfig.getInstance(currentAccount).getClientUserId();
+        final boolean test = ConnectionsManager.getInstance(currentAccount).isTestBackend();
+        loading = true;
+        errored = false;
+        showLimit = false;
+        translatedTextLoading = true;
+        translatedTextRich = null;
+        translatedText = getString(R.string.Loading);
+        updateButton();
+        final Runnable failed = () -> {
+            if (!unigramRequestCurrent(token, accountId, test)) return;
+            loading = translatedTextLoading = false;
+            errored = true;
+            translatedText = getString(R.string.TranslateFailed);
+            if (isRich()) BulletinFactory.of(container, resourcesProvider).createSimpleBulletin(R.raw.error, translatedText).show();
+            updateButton();
+            adapter.update(true);
+        };
+        if (isRich()) {
+            unigramRequest = org.unigram.android.translation.UnigramRichTranslation.request(currentAccount, textRich, normalizeLanguage(to_lang),
+                    new org.unigram.android.translation.UnigramRichTranslation.Callback() {
+                        @Override public void onSuccess(TL_iv.RichMessage result) {
+                            if (!unigramRequestCurrent(token, accountId, test)) return;
+                            loading = translatedTextLoading = false;
+                            translatedTextRich = result;
+                            updateButton();
+                            adapter.update(true);
+                        }
+                        @Override public void onFailure() { failed.run(); }
+                    });
+        } else {
+            final CharSequence[] source = {text == null ? "" : text};
+            final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(source, true);
+            unigramRequest = org.unigram.android.translation.UnigramTranslationBridge.translateText(currentAccount, source[0], entities,
+                    normalizeLanguage(to_lang), new org.unigram.android.translation.UnigramDonorTranslator.Callback() {
+                        @Override public void onSuccess(TLRPC.TL_textWithEntities result) {
+                            if (!unigramRequestCurrent(token, accountId, test)) return;
+                            loading = translatedTextLoading = false;
+                            translatedText = MessageObject.formatTextWithEntities(result);
+                            updateButton();
+                            adapter.update(true);
+                        }
+                        @Override public void onFailure(String message) { failed.run(); }
+                    });
+        }
+        adapter.update(true);
+    }
+
     private void cancelRequest() {
+        ++unigramRequestToken;
+        if (unigramRequest != null) { unigramRequest.cancel(); unigramRequest = null; }
         if (requestId >= 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
             requestId = -1;

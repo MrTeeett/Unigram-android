@@ -69,6 +69,14 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
         addView(forwardButton.button, LayoutHelper.createLinear(0, 56, 1f, -1, 0, 1, 0));
     }
 
+    public void setLeftButtonAppearance(String title, int icon) {
+        replyButton.textView.setText(title);
+        Drawable drawable = getContext().getResources().getDrawable(icon).mutate();
+        drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider), PorterDuff.Mode.MULTIPLY));
+        replyButton.textView.setCompoundDrawablesWithIntrinsicBounds(null, null, drawable, null);
+        replyButton.button.setContentDescription(title);
+    }
+
     public void setReplyButtonOnClickListener(View.OnClickListener listener) {
         replyButton.button.setOnClickListener(listener);
     }

@@ -1,0 +1,22 @@
+[
+  {
+    "file": "jsch-BSD.txt",
+    "source": "https://raw.githubusercontent.com/mwiede/jsch/jsch-2.28.7/LICENSE.txt",
+    "sha256": "9c3537ab0b485b391b887b95fdff761de3dd3273a6931e8a1942dde4d2093cc5"
+  },
+  {
+    "file": "jsch-jzlib-BSD.txt",
+    "source": "https://raw.githubusercontent.com/mwiede/jsch/jsch-2.28.7/LICENSE.JZlib.txt",
+    "sha256": "9aa93e9bc58ae423a9e6476f608ee8f46063f5679e3bac0bc55f2f4b10d243ee"
+  },
+  {
+    "file": "jsch-jbcrypt-ISC.txt",
+    "source": "https://raw.githubusercontent.com/mwiede/jsch/jsch-2.28.7/LICENSE.jBCrypt.txt",
+    "sha256": "a85927641ed1c8b95a5cef79b127b2392d80e0aa9d8e2d6f3b7b7401c5396af9"
+  },
+  {
+    "file": "bouncycastle-MIT.txt",
+    "source": "https://www.bouncycastle.org/licence.html",
+    "sha256": "22e59b29cb4b05b67c43aea9230c593c5c742ba7610369e43e03db9e4624fba6"
+  }
+]

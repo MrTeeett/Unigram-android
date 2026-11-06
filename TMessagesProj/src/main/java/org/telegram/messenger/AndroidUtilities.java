@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -2499,6 +2501,11 @@ public class AndroidUtilities {
     }
 
     public static Typeface getTypeface(String assetPath) {
+        if (org.unigram.android.settings.UnigramGeneralSettings.bool("TypefaceUseDefault") && assetPath.startsWith("fonts/r")) {
+            int style = assetPath.contains("medium") || assetPath.contains("bold") ? Typeface.BOLD : Typeface.NORMAL;
+            if (assetPath.contains("italic")) style |= Typeface.ITALIC;
+            return Typeface.create("sans-serif", style);
+        }
         synchronized (typefaceCache) {
             if (!typefaceCache.containsKey(assetPath)) {
                 try {
@@ -2961,7 +2968,8 @@ public class AndroidUtilities {
     public static String formapMapUrl(int account, double lat, double lon, int width, int height, boolean marker, int zoom, int provider) {
         int scale = Math.min(2, (int) Math.ceil(AndroidUtilities.density));
         if (provider == -1) {
-            provider = MessagesController.getInstance(account).mapProvider;
+            provider = org.unigram.android.settings.UnigramGeneralHooks.mapPreviewProvider();
+            if (provider == -1) return null;
         }
         if (provider == 1 || provider == 3) {
             String lang = null;
@@ -3091,6 +3099,8 @@ public class AndroidUtilities {
     }
 
     public static boolean isTablet() {
+        int mode = org.unigram.android.settings.UnigramGeneralSettings.integer("TabletMode");
+        if (mode != 0) return mode == 1;
         return isTabletInternal() && !SharedConfig.forceDisableTabletMode;
     }
 
@@ -4224,7 +4234,7 @@ public class AndroidUtilities {
     }
 
     public static boolean copyFile(InputStream sourceFile, File destFile) throws IOException {
-        return copyFile(sourceFile, new FileOutputStream(destFile));
+        return copyFile(sourceFile, org.unigram.android.security.UnigramProfileFiles.output(destFile));
     }
 
     public static boolean copyFile(InputStream sourceFile, OutputStream out) throws IOException {
@@ -4250,6 +4260,13 @@ public class AndroidUtilities {
     public static boolean copyFile(File sourceFile, File destFile) throws IOException {
         if (sourceFile.equals(destFile)) {
             return true;
+        }
+        if (org.unigram.android.security.UnigramProfileFiles.isPrivate(sourceFile)
+                || org.unigram.android.security.UnigramProfileFiles.isPrivate(destFile)) {
+            try (InputStream source = org.unigram.android.security.UnigramProfileFiles.input(sourceFile);
+                 OutputStream destination = org.unigram.android.security.UnigramProfileFiles.output(destFile)) {
+                return copyFile(source, destination);
+            }
         }
         if (!destFile.exists()) {
             destFile.createNewFile();
@@ -6559,7 +6576,7 @@ public class AndroidUtilities {
             if (view == null || view.getContext() == null) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
-            view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignore) {}
     }
 
@@ -6568,7 +6585,7 @@ public class AndroidUtilities {
             if (view == null || view.getContext() == null) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignore) {}
     }
 

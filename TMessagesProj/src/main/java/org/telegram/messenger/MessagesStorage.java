@@ -100,6 +100,7 @@ public class MessagesStorage extends BaseController {
     private int lastSavedQts = 0;
 
     private final ArrayList<MessagesController.DialogFilter> dialogFilters = new ArrayList<>();
+    private final ArrayList<MessagesController.DialogFilter> unigramLocalUnreadFilters = new ArrayList<>();
     private final SparseArray<MessagesController.DialogFilter> dialogFiltersMap = new SparseArray<>();
     private final LongSparseArray<Boolean> unknownDialogsIds = new LongSparseArray<>();
     private int mainUnreadCount;
@@ -387,6 +388,10 @@ public class MessagesStorage extends BaseController {
             }
             databaseCreated = true;
         } catch (Exception e) {
+            if (e instanceof org.unigram.android.security.UnigramDeviceProfile.LockedException) {
+                openSync.countDown();
+                return;
+            }
             FileLog.e(e);
             if (openTries < 3 && e.getMessage() != null && e.getMessage().contains("malformed")) {
                 if (openTries == 2) {
@@ -841,6 +846,7 @@ public class MessagesStorage extends BaseController {
         pendingMainUnreadCount = 0;
         pendingArchiveUnreadCount = 0;
         dialogFilters.clear();
+        unigramLocalUnreadFilters.clear();
         dialogFiltersMap.clear();
         unknownDialogsIds.clear();
 
@@ -854,6 +860,7 @@ public class MessagesStorage extends BaseController {
     }
 
     public void cleanup(boolean isLogin) {
+        org.unigram.android.settings.UnigramFolderIcons.clear(currentAccount);
         storageQueue.postRunnable(() -> {
             cleanupInternal(true);
             openDatabase(1);
@@ -2701,6 +2708,7 @@ public class MessagesStorage extends BaseController {
                     filter.pendingUnreadCount = filter.unreadCount = -1;//filtersCursor.intValue(2);
                     filter.flags = filtersCursor.intValue(3);
                     filter.name = filtersCursor.stringValue(4);
+                    filter.emoticon = org.unigram.android.settings.UnigramFolderIcons.get(currentAccount, filter.id);
                     filter.color = filtersCursor.intValue(5);
                     filter.entities = new ArrayList<>();
                     NativeByteBuffer buff = filtersCursor.byteBufferValue(6);
@@ -2853,6 +2861,26 @@ public class MessagesStorage extends BaseController {
     private int[] mentionGroups = new int[2];
     private LongSparseArray<Integer> dialogsWithMentions = new LongSparseArray<>();
     private LongSparseArray<Integer> dialogsWithUnread = new LongSparseArray<>();
+
+    public void setLocalUnreadFilters(ArrayList<MessagesController.DialogFilter> filters) {
+        ArrayList<MessagesController.DialogFilter> local = new ArrayList<>();
+        for (MessagesController.DialogFilter filter : filters) {
+            if (filter.unigramLocal) local.add(filter);
+        }
+        storageQueue.postRunnable(() -> {
+            unigramLocalUnreadFilters.clear();
+            unigramLocalUnreadFilters.addAll(local);
+            resetAllUnreadCounters(false);
+        });
+    }
+
+    private ArrayList<MessagesController.DialogFilter> unreadDialogFilters() {
+        if (unigramLocalUnreadFilters.isEmpty()) return dialogFilters;
+        // Keep local filters out of the server filter map and persistence paths.
+        ArrayList<MessagesController.DialogFilter> filters = new ArrayList<>(dialogFilters);
+        filters.addAll(unigramLocalUnreadFilters);
+        return filters;
+    }
 
     private void calcUnreadCounters(boolean apply) {
         SQLiteCursor cursor = null;
@@ -3044,19 +3072,22 @@ public class MessagesStorage extends BaseController {
                     FileLog.d("bots = " + bots[b][0] + ", " + bots[b][1]);
                 }
             }*/
-            for (int a = 0, N = dialogFilters.size(); a < N + 2; a++) {
+            ArrayList<MessagesController.DialogFilter> unreadFilters = unreadDialogFilters();
+            for (int a = 0, N = unreadFilters.size(); a < N + 2; a++) {
                 final boolean isFilter = a < N;
                 final boolean isMain = a == N;
                 final boolean isArchive = a == N + 1;
 
                 MessagesController.DialogFilter filter;
                 int flags;
+                boolean unigramIgnoreMuted = org.unigram.android.settings.UnigramGeneralSettings.integer("IgnoreUnreadCount") == 1;
                 if (a < N) {
-                    filter = dialogFilters.get(a);
+                    filter = unreadFilters.get(a);
                     if (filter.pendingUnreadCount >= 0) {
                         continue;
                     }
                     flags = filter.flags;
+                    if (unigramIgnoreMuted) flags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED;
                 } else {
                     filter = null;
                     flags = MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS;
@@ -3153,6 +3184,7 @@ public class MessagesStorage extends BaseController {
                 if (filter != null) {
                     for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                         long did = filter.alwaysShow.get(b);
+                        if (unigramIgnoreMuted && mutedDialogs.indexOfKey(did) >= 0) continue;
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
                                 LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
@@ -3451,6 +3483,11 @@ public class MessagesStorage extends BaseController {
                             filter.name = newFilter.title.text;
                             filter.entities = newFilter.title.entities;
                         }
+                        if (!TextUtils.equals(filter.emoticon, newFilter.emoticon)) {
+                            filter.emoticon = newFilter.emoticon;
+                            org.unigram.android.settings.UnigramFolderIcons.put(currentAccount, filter.id, filter.emoticon);
+                            changed = true;
+                        }
                         if (filter.title_noanimate != newFilter.title_noanimate) {
                             changed = true;
                             filter.title_noanimate= newFilter.title_noanimate;
@@ -3594,6 +3631,8 @@ public class MessagesStorage extends BaseController {
                         filter.id = newFilter.id;
                         filter.flags = newFlags;
                         filter.name = newFilter.title.text;
+                        filter.emoticon = newFilter.emoticon;
+                        org.unigram.android.settings.UnigramFolderIcons.put(currentAccount, filter.id, filter.emoticon);
                         filter.entities = newFilter.title.entities;
                         filter.title_noanimate = newFilter.title_noanimate;
                         filter.color = (newFilter.flags & 134217728) != 0 ? newFilter.color : -1;
@@ -3746,6 +3785,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private void deleteDialogFilterInternal(MessagesController.DialogFilter filter) {
+        org.unigram.android.settings.UnigramFolderIcons.remove(currentAccount, filter.id);
         try {
             dialogFilters.remove(filter);
             dialogFiltersMap.remove(filter.id);
@@ -3801,6 +3841,10 @@ public class MessagesStorage extends BaseController {
     }
 
     public void saveDialogFiltersOrder() {
+        if (org.unigram.android.settings.UnigramChatFolders.enabled(currentAccount)) {
+            org.unigram.android.settings.UnigramChatFolders.saveOrder(currentAccount);
+            return;
+        }
         ArrayList<MessagesController.DialogFilter> filtersFinal = new ArrayList<>(getMessagesController().dialogFilters);
         storageQueue.postRunnable(() -> {
             dialogFilters.clear();
@@ -6432,7 +6476,8 @@ public class MessagesStorage extends BaseController {
             }
         }*/
 
-        for (int a = 0, N = dialogFilters.size(); a < N + 2; a++) {
+        ArrayList<MessagesController.DialogFilter> unreadFilters = unreadDialogFilters();
+        for (int a = 0, N = unreadFilters.size(); a < N + 2; a++) {
             final boolean isFilter = a < N;
             final boolean isMain = a == N;
             final boolean isArchive = a == N + 1;
@@ -6440,13 +6485,15 @@ public class MessagesStorage extends BaseController {
             int unreadCount;
             MessagesController.DialogFilter filter;
             int flags;
+            boolean unigramIgnoreMuted = org.unigram.android.settings.UnigramGeneralSettings.integer("IgnoreUnreadCount") == 1;
             if (a < N) {
-                filter = dialogFilters.get(a);
+                filter = unreadFilters.get(a);
                 if (filter.pendingUnreadCount < 0) {
                     continue;
                 }
                 unreadCount = filter.pendingUnreadCount;
                 flags = filter.flags;
+                if (unigramIgnoreMuted) flags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED;
             } else {
                 filter = null;
                 flags = MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS;
@@ -6553,6 +6600,7 @@ public class MessagesStorage extends BaseController {
                 if (filter != null) {
                     for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                         long did = filter.alwaysShow.get(b);
+                        if (unigramIgnoreMuted && mutedDialogs.indexOfKey(did) >= 0) continue;
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
                                 LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
@@ -6751,7 +6799,7 @@ public class MessagesStorage extends BaseController {
 
                 if (filter != null) {
                     if (!filter.alwaysShow.isEmpty()) {
-                        if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && dialogsToUpdateMentions != null) {
+                        if (!unigramIgnoreMuted && (flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && dialogsToUpdateMentions != null) {
                             for (int b = 0, N2 = dialogsToUpdateMentions.size(); b < N2; b++) {
                                 long did = dialogsToUpdateMentions.keyAt(b);
                                 TLRPC.Chat chat = chatsDict.get(-did);
@@ -6771,6 +6819,7 @@ public class MessagesStorage extends BaseController {
                         }
                         for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                             long did = filter.alwaysShow.get(b);
+                            if (unigramIgnoreMuted && mutedDialogs.indexOfKey(did) >= 0) continue;
                             if (newUnreadDialogs.indexOfKey(did) < 0) {
                                 continue;
                             }
@@ -12369,6 +12418,8 @@ public class MessagesStorage extends BaseController {
                     MessageObject.getDialogId(message);
                     long topicId = MessageObject.getTopicId(currentAccount, message, getForumTypeFlags(message.dialog_id));
 
+                    if (mode == ChatActivity.MODE_DEFAULT) org.unigram.android.history.UnigramMessageHistory.captureRevision(currentAccount, database, message);
+
                     if (message.mentioned && message.media_unread) {
                         ArrayList<Integer> ids = dialogMentionsIdsMap.get(message.dialog_id);
                         if (ids == null) {
@@ -14696,6 +14747,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {
+        org.unigram.android.history.UnigramMessageHistory.captureDeletion(currentAccount, database, dialogId, messages, mode);
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -16017,6 +16069,7 @@ public class MessagesStorage extends BaseController {
             return;
         }
         storageQueue.postRunnable(() -> {
+            org.unigram.android.history.UnigramMessageHistory.captureRevision(currentAccount, database, message);
             SQLitePreparedStatement state = null;
             SQLitePreparedStatement state2 = null;
             try {
@@ -18078,8 +18131,7 @@ public class MessagesStorage extends BaseController {
     }
 
     public void resetAllUnreadCounters(boolean muted) {
-        for (int a = 0, N = dialogFilters.size(); a < N; a++) {
-            MessagesController.DialogFilter filter = dialogFilters.get(a);
+        for (MessagesController.DialogFilter filter : unreadDialogFilters()) {
             if (muted) {
                 if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0) {
                     filter.pendingUnreadCount = -1;

@@ -1,5 +1,9 @@
 package org.telegram.ui.Cells;
 
+import org.unigram.android.security.UnigramProfileFiles;
+
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
@@ -61,7 +65,6 @@ import org.telegram.ui.ThemeActivity;
 import org.telegram.ui.ThemeSetUrlActivity;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 
@@ -199,7 +202,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
                         pressed = true;
                     } else {
                         try {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         } catch (Exception ignored) {}
                         showOptionsForTheme(themeInfo);
                     }
@@ -217,7 +220,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
             }
             boolean finished = false;
             File file = new File(themeInfo.pathToFile);
-            try (FileInputStream stream = new FileInputStream(file)) {
+            try (UnigramProfileFiles.Input stream = UnigramProfileFiles.input(file)) {
                 int currentPosition = 0;
                 int idx;
                 int read;
@@ -326,7 +329,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
                     if (finished || previousPosition == currentPosition) {
                         break;
                     }
-                    stream.getChannel().position(currentPosition);
+                    stream.position(currentPosition);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);

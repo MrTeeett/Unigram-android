@@ -1,0 +1,43 @@
+schema_version: 1
+id: unigram-settings
+title: Unigram Android settings entry
+catalog_ids:
+  - F-UI-001
+platforms:
+  - android
+owners:
+  - android-settings
+namespace:
+  value: org.nx
+  status: temporary
+  decision: D-001
+owned_paths:
+  - .fork/features/unigram-settings.yml
+  - .fork/tests/test_unigram_settings.py
+  - .fork/tests/check_settings_localization.py
+  - TMessagesProj/src/main/res/values/unigram_settings.xml
+  - TMessagesProj/src/main/res/values-ru/unigram_settings.xml
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsFragment.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsSearch.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+hooks:
+  - unigram-settings-main-entry
+external_endpoints: []
+dependencies:
+  - feature: unigram-foundation
+upstream_touch_budget:
+  max_files: 1
+  max_hunks: 6
+  max_added_lines: 12
+acceptance_tests:
+  - id: unigram-settings-static-regression
+    kind: static
+    command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .fork/tests -v
+  - id: unigram-settings-runtime-smoke
+    kind: instrumentation
+    requirement: The main Settings entry opens the Unigram page, its feature pages and settings search.
+  - id: unigram-settings-search-runtime
+    kind: instrumentation
+    requirement: Search Unigram names and descriptions in Russian and English, open and highlight the matching existing control, return to the query, and never search saved values or chat exceptions.

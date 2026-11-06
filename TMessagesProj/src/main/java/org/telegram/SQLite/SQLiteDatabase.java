@@ -24,7 +24,13 @@ public class SQLiteDatabase {
 	}
 
 	public SQLiteDatabase(String fileName) throws SQLiteException {
-		sqliteHandle = opendb(fileName, ApplicationLoader.getFilesDirFixed().getPath());
+		org.unigram.android.security.UnigramDeviceProfile.requireAvailable();
+		try {
+			sqliteHandle = opendb(fileName, ApplicationLoader.getFilesDirFixed().getPath());
+		} catch (SQLiteException e) {
+			org.unigram.android.security.UnigramDeviceProfile.fail("database-open", e);
+			throw new org.unigram.android.security.UnigramDeviceProfile.LockedException();
+		}
 		isOpen = true;
 	}
 

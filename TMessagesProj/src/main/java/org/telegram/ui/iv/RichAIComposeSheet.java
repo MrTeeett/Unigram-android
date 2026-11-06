@@ -116,7 +116,8 @@ public class RichAIComposeSheet extends BottomSheetWithRecyclerListView {
         promptBox.setPadding(dp(12), 0, dp(12), 0);
 
         button = new ButtonWithCounterView(context, resourcesProvider).setRound();
-        button.setText(getString(R.string.ArticleAIGenerate), false);
+        button.setText(org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.AI_EDITOR)
+                ? org.unigram.android.settings.UnigramGhostSettings.label("Планируется", "Planned") : getString(R.string.ArticleAIGenerate), false);
         button.setOnClickListener(v -> onButtonClick());
         containerView.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 12, 12, 12, 12));
         ((ViewGroup.MarginLayoutParams) button.getLayoutParams()).leftMargin += backgroundPaddingLeft;
@@ -171,6 +172,11 @@ public class RichAIComposeSheet extends BottomSheetWithRecyclerListView {
     }
 
     private void onButtonClick() {
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.AI_EDITOR)) {
+            org.telegram.ui.Components.BulletinFactory.of(container, resourcesProvider).createSimpleBulletin(R.raw.info,
+                    org.unigram.android.settings.UnigramGhostSettings.label("Генерация текста планируется", "Text generation is planned")).show();
+            return;
+        }
         if (loading) return;
         if (result != null) {
             if (onAddToPage != null) onAddToPage.run(result);

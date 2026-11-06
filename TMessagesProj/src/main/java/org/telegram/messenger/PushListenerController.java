@@ -1,5 +1,9 @@
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramGeneralSettings;
+import org.unigram.android.settings.UnigramPushPreferences;
+import org.unifiedpush.android.connector.UnifiedPush;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.os.SystemClock;
@@ -18,6 +22,8 @@ import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.unigram.android.privacy.UnigramPrivacyPolicy;
+import org.unigram.shared.contracts.UnigramTelemetryCategory;
 import org.telegram.messenger.voip.VoIPGroupNotification;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -34,20 +40,25 @@ import java.util.concurrent.CountDownLatch;
 @Keep
 public class PushListenerController {
     public static final int PUSH_TYPE_FIREBASE = 2,
+        PUSH_TYPE_SIMPLE = 4,
+        PUSH_TYPE_WEB = 10,
         PUSH_TYPE_HUAWEI = 13;
 
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             PUSH_TYPE_FIREBASE,
+            PUSH_TYPE_SIMPLE,
+            PUSH_TYPE_WEB,
             PUSH_TYPE_HUAWEI
     })
     public @interface PushType {}
 
     public static final int NOTIFICATION_ID = 1;
-    private static CountDownLatch countDownLatch = new CountDownLatch(1);
 
-    public static void sendRegistrationToServer(@PushType int pushType, String token) {
+    private static void sendRegistrationToServerInternal(@PushType int pushType, String token) {
+        if (isPushTypeDisabled(pushType)) return;
         Utilities.stageQueue.postRunnable(() -> {
+            if (isPushTypeDisabled(pushType)) return;
             ConnectionsManager.setRegId(token, pushType, SharedConfig.pushStringStatus);
             if (token == null) {
                 return;
@@ -59,6 +70,8 @@ public class PushListenerController {
             }
             SharedConfig.pushString = token;
             SharedConfig.pushType = pushType;
+            SharedConfig.saveConfig();
+            boolean sendStatAllowed = false;
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
                 userConfig.registeredForPush = false;
@@ -66,6 +79,12 @@ public class PushListenerController {
                 if (userConfig.getClientUserId() != 0) {
                     final int currentAccount = a;
                     if (sendStat) {
+                        sendStat = false;
+                        sendStatAllowed = UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(
+                                UnigramTelemetryCategory.PREMIUM_APP_LOG);
+                    }
+                    if (sendStatAllowed) {
+                        sendStatAllowed = false;
                         String tag = pushType == PUSH_TYPE_FIREBASE ? "fcm" : "hcm";
                         TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
                         TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
@@ -82,7 +101,6 @@ public class PushListenerController {
                         event.data = new TLRPC.TL_jsonNull();
                         req.events.add(event);
 
-                        sendStat = false;
                         SharedConfig.pushStatSent = true;
                         SharedConfig.saveConfig();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
@@ -94,7 +112,8 @@ public class PushListenerController {
     }
 
     public static void processRemoteMessage(@PushType int pushType, String data, long time) {
-        String tag = pushType == PUSH_TYPE_FIREBASE ? "FCM" : "HCM";
+        String tag = pushType == PUSH_TYPE_FIREBASE ? "FCM" : (pushType == PUSH_TYPE_HUAWEI ? "HCM" : "UP");
+        CountDownLatch countDownLatch = new CountDownLatch(1);
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d(tag + " PRE START PROCESSING");
         }
@@ -128,7 +147,7 @@ public class PushListenerController {
                     byte[] inAuthKeyId = new byte[8];
                     buffer.readBytes(inAuthKeyId, true);
                     if (!Arrays.equals(SharedConfig.pushAuthKeyId, inAuthKeyId)) {
-                        onDecryptError();
+                        onDecryptError(countDownLatch);
                         if (BuildVars.LOGS_ENABLED) {
                             FileLog.d(String.format(Locale.US, tag + " DECRYPT ERROR 2 k1=%s k2=%s, key=%s", Utilities.bytesToHex(SharedConfig.pushAuthKeyId), Utilities.bytesToHex(inAuthKeyId), Utilities.bytesToHex(SharedConfig.pushAuthKey)));
                         }
@@ -143,7 +162,7 @@ public class PushListenerController {
 
                     byte[] messageKeyFull = Utilities.computeSHA256(SharedConfig.pushAuthKey, 88 + 8, 32, buffer.buffer, 24, buffer.buffer.limit());
                     if (!Utilities.arraysEquals(messageKey, 0, messageKeyFull, 8)) {
-                        onDecryptError();
+                        onDecryptError(countDownLatch);
                         if (BuildVars.LOGS_ENABLED) {
                             FileLog.d(String.format(tag + " DECRYPT ERROR 3, key = %s", Utilities.bytesToHex(SharedConfig.pushAuthKey)));
                         }
@@ -1528,7 +1547,7 @@ public class PushListenerController {
                         ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
                         countDownLatch.countDown();
                     } else {
-                        onDecryptError();
+                        onDecryptError(countDownLatch);
                     }
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.e("error in loc_key = " + loc_key + " json " + jsonString);
@@ -1763,7 +1782,7 @@ public class PushListenerController {
         return null;
     }
 
-    private static void onDecryptError() {
+    private static void onDecryptError(CountDownLatch countDownLatch) {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 ConnectionsManager.onInternalPushReceived(a);
@@ -1782,73 +1801,153 @@ public class PushListenerController {
         int getPushType();
     }
 
-    public final static class GooglePushListenerServiceProvider implements IPushListenerServiceProvider {
-        public final static GooglePushListenerServiceProvider INSTANCE = new GooglePushListenerServiceProvider();
+    private static IPushListenerServiceProvider instance = null;
+    private static int providerType = -1;
 
-        private Boolean hasServices;
-
-        private GooglePushListenerServiceProvider() {}
+    private static class DummyPushProvider implements IPushListenerServiceProvider {
+        @Override
+        public boolean hasServices() {
+            return false;
+        }
 
         @Override
         public String getLogTitle() {
-            return "Google Play Services";
+            return "Dummy";
+        }
+
+        @Override
+        public void onRequestPushToken() {
+
         }
 
         @Override
         public int getPushType() {
             return PUSH_TYPE_FIREBASE;
         }
-
-        @Override
-        public void onRequestPushToken() {
-            String currentPushString = SharedConfig.pushString;
-            if (!TextUtils.isEmpty(currentPushString)) {
-                if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED) {
-                    FileLog.d("FCM regId = " + currentPushString);
-                }
-            } else {
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("FCM Registration not found.");
-                }
-            }
-            Utilities.globalQueue.postRunnable(() -> {
-                try {
-                    SharedConfig.pushStringGetTimeStart = SystemClock.elapsedRealtime();
-                    FirebaseApp.initializeApp(ApplicationLoader.applicationContext);
-                    FirebaseMessaging.getInstance().getToken()
-                            .addOnCompleteListener(task -> {
-                                SharedConfig.pushStringGetTimeEnd = SystemClock.elapsedRealtime();
-                                if (!task.isSuccessful()) {
-                                    if (BuildVars.LOGS_ENABLED) {
-                                        FileLog.d("Failed to get regid");
-                                    }
-                                    SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
-                                    PushListenerController.sendRegistrationToServer(getPushType(), null);
-                                    return;
-                                }
-                                String token = task.getResult();
-                                if (!TextUtils.isEmpty(token)) {
-                                    PushListenerController.sendRegistrationToServer(getPushType(), token);
-                                }
-                            });
-                } catch (Throwable e) {
-                    FileLog.e(e);
-                }
-            });
-        }
-
-        @Override
-        public boolean hasServices() {
-            if (hasServices == null) {
-                try {
-                    int resultCode = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext);
-                    hasServices = resultCode == ConnectionResult.SUCCESS;
-                } catch (Exception e) {
-                    FileLog.e(e);
-                    hasServices = false;
-                }
-            }
-            return hasServices;
-        }
     }
+
+    public static IPushListenerServiceProvider getProvider() {
+        int selected = UnigramGeneralSettings.integer("PushServiceType");
+        if (instance != null && providerType == selected)
+            return instance;
+        providerType = selected;
+        switch (UnigramGeneralSettings.integer("PushServiceType")) {
+            case 1:
+            case 3: {
+                instance = new GooglePushListenerServiceProvider();
+                break;
+            }
+            case 2: {
+                instance = new UnifiedPushListenerServiceProvider();
+                break;
+            }
+            default: {
+                instance = new DummyPushProvider();
+                break;
+            }
+        }
+        return instance;
+    }
+
+    // UP start
+    public static void sendRegistrationToServer(@PushType int pushType, String token) {
+        Utilities.stageQueue.postRunnable(() -> sendRegistrationToServerInternal(pushType, token));
+    }
+
+    public static void sendWebPushRegistrationToServer(String token, String simplePushToken) {
+        Utilities.stageQueue.postRunnable(() -> {
+            if (isPushTypeDisabled(PUSH_TYPE_WEB)) {
+                return;
+            }
+            UnigramPushPreferences.put("PushServiceTypeUnifiedSimple", simplePushToken);
+            sendRegistrationToServerInternal(PUSH_TYPE_WEB, token);
+        });
+    }
+
+    public static void refreshRegistration() {
+        Utilities.stageQueue.postRunnable(() -> {
+            if (!TextUtils.isEmpty(SharedConfig.pushString)) {
+                sendRegistrationToServerInternal(SharedConfig.pushType, SharedConfig.pushString);
+            }
+        });
+    }
+
+    public static void reconcilePushRegistration() {
+        GooglePushListenerServiceProvider.syncPushState();
+        Utilities.stageQueue.postRunnable(() -> {
+            int serviceType = UnigramGeneralSettings.integer("PushServiceType");
+            boolean googlePush = serviceType == 1 || serviceType == 3;
+            boolean unifiedPushAvailable = serviceType == 2 && UnifiedPush.getAckDistributor(ApplicationLoader.applicationContext) != null;
+            int expectedPushType = serviceType == 2 ? PUSH_TYPE_WEB : PUSH_TYPE_FIREBASE;
+            if ((!googlePush && !unifiedPushAvailable) || SharedConfig.pushType != expectedPushType) {
+                unregisterCurrentPushInternal();
+            }
+            if (!unifiedPushAvailable) {
+                unregisterSimplePush();
+            }
+            if (serviceType != 2) {
+                UnifiedPush.unregister(ApplicationLoader.applicationContext, "default");
+            }
+        });
+    }
+
+    public static void unregisterSimplePush() {
+        String token = UnigramPushPreferences.get("PushServiceTypeUnifiedSimple");
+        UnigramPushPreferences.put("PushServiceTypeUnifiedSimple", "");
+        unregisterPush(PUSH_TYPE_SIMPLE, token);
+    }
+
+    public static void unregisterWebPush() {
+        Utilities.stageQueue.postRunnable(() -> {
+            if (SharedConfig.pushType != PUSH_TYPE_WEB) {
+                return;
+            }
+            unregisterCurrentPushInternal();
+        });
+    }
+
+    private static void unregisterCurrentPushInternal() {
+        int pushType = SharedConfig.pushType;
+        String token = SharedConfig.pushString;
+        ConnectionsManager.setRegId(null, pushType, SharedConfig.pushStringStatus);
+        SharedConfig.pushString = "";
+        SharedConfig.pushType = PUSH_TYPE_FIREBASE;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            UserConfig userConfig = UserConfig.getInstance(a);
+            userConfig.registeredForPush = false;
+            userConfig.saveConfig(false);
+        }
+        SharedConfig.saveConfig();
+        unregisterPush(pushType, token);
+    }
+
+    private static void unregisterPush(@PushType int pushType, String token) {
+        if (TextUtils.isEmpty(token)) {
+            return;
+        }
+        Utilities.stageQueue.postRunnable(() -> {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                UserConfig userConfig = UserConfig.getInstance(a);
+                if (userConfig.getClientUserId() != 0) {
+                    final int currentAccount = a;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        MessagesController messagesController = MessagesController.getInstance(currentAccount);
+                        if (pushType == PUSH_TYPE_SIMPLE) {
+                            messagesController.clearSimplePushRegistration();
+                        }
+                        messagesController.unregisterPush(pushType, token);
+                    });
+                }
+            }
+        });
+    }
+
+    private static boolean isPushTypeDisabled(@PushType int pushType) {
+        int serviceType = UnigramGeneralSettings.integer("PushServiceType");
+        if (pushType == PUSH_TYPE_WEB || pushType == PUSH_TYPE_SIMPLE) {
+            return serviceType != 2;
+        }
+        return serviceType != 1 && serviceType != 3;
+    }
+    // UP end
 }

@@ -1,0 +1,3 @@
+<resources>
+    <string name="unigram_account_type" translatable="false">org.unigram.messenger</string>
+</resources>

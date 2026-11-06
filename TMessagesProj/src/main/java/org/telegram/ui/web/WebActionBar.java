@@ -1,5 +1,7 @@
 package org.telegram.ui.web;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -116,6 +118,9 @@ public class WebActionBar extends FrameLayout {
 
     public final LineProgressView lineProgressView;
 
+    public static final int unigram_translate_item = 100;
+    public boolean unigramTranslated;
+
     public static final int search_item = 1;
     public static final int share_item = 2;
     public static final int open_item = 3;
@@ -212,6 +217,7 @@ public class WebActionBar extends FrameLayout {
                 o.setGapBackgroundColor(0xFF121212);
             }
             if (menuType == ArticleViewer.PageLayout.TYPE_ARTICLE) {
+                o.add(R.drawable.msg_translate, getString(unigramTranslated ? R.string.UndoTranslate : R.string.Translate), click.run(unigram_translate_item));
                 o.add(R.drawable.msg_openin, getString(R.string.OpenInExternalApp), click.run(open_item));
                 o.add(R.drawable.msg_search, getString(R.string.Search), click.run(search_item));
                 o.addIf(!isLocal, R.drawable.msg_share, getString(R.string.ShareFile), click.run(share_item));
@@ -1003,7 +1009,7 @@ public class WebActionBar extends FrameLayout {
             getParent().requestDisallowInterceptTouchEvent(true);
         }
         try {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignored) {}
     };
 

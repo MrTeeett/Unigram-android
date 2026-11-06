@@ -4127,6 +4127,11 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
             setWebViewClient(new WebViewClient() {
 
+                @Override
+                public void onReceivedHttpAuthRequest(WebView view, android.webkit.HttpAuthHandler handler, String host, String realm) {
+                    if (!org.unigram.android.proxy.UnigramXrayWebViews.authenticate(handler, host, realm)) super.onReceivedHttpAuthRequest(view, handler, host, realm);
+                }
+
                 private boolean firstRequest = true;
                 @Nullable
                 @Override
@@ -4137,7 +4142,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         firstRequest = false;
                         return proxyTON(request);
                     }
-                    if (!bot && opener != null && firstRequest) {
+                    if (!bot && opener != null && firstRequest && !org.unigram.android.proxy.UnigramXrayWebViews.proxied()) {
                         HttpURLConnection connection = null;
                         try {
                             URL connectionUrl = new URL(request.getUrl().toString());
@@ -4701,6 +4706,11 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     } else {
                         WebView newWebView = new WebView(view.getContext());
                         newWebView.setWebViewClient(new WebViewClient() {
+
+                            @Override
+                            public void onReceivedHttpAuthRequest(WebView view, android.webkit.HttpAuthHandler handler, String host, String realm) {
+                                if (!org.unigram.android.proxy.UnigramXrayWebViews.authenticate(handler, host, realm)) super.onReceivedHttpAuthRequest(view, handler, host, realm);
+                            }
                             @Override
                             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -5247,6 +5257,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         @Override
         public void destroy() {
             d("destroy");
+            org.unigram.android.proxy.UnigramXrayWebViews.forget(this);
             super.destroy();
         }
 
@@ -5265,7 +5276,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             url = tonsite2magic(url);
             currentUrl = url;
             d("loadUrl " + url);
-            super.loadUrl(url);
+            final String unigramUrl = url;
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.loadUrl(unigramUrl));
             if (botWebViewContainer != null) {
                 botWebViewContainer.onURLChanged(dangerousUrl ? urlFallback : url, !canGoBack(), !canGoForward());
             }
@@ -5283,7 +5295,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             url = tonsite2magic(url);
             currentUrl = url;
             d("loadUrl " + url + " " + additionalHttpHeaders);
-            super.loadUrl(url, additionalHttpHeaders);
+            final String unigramUrl = url;
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.loadUrl(unigramUrl, additionalHttpHeaders));
             if (botWebViewContainer != null) {
                 botWebViewContainer.onURLChanged(dangerousUrl ? urlFallback : url, !canGoBack(), !canGoForward());
             }
@@ -5300,7 +5313,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             url = tonsite2magic(url);
             currentUrl = url;
             d("loadUrl " + url + " with cached meta");
-            super.loadUrl(url);
+            final String unigramUrl = url;
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.loadUrl(unigramUrl));
             if (botWebViewContainer != null) {
                 botWebViewContainer.onURLChanged(dangerousUrl ? urlFallback : url, !canGoBack(), !canGoForward());
             }
@@ -5353,26 +5367,27 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         public void reload() {
             CookieManager.getInstance().flush();
             d("reload");
-            super.reload();
+            org.unigram.android.proxy.UnigramXrayWebViews.reload(this, () -> super.reload());
         }
 
         @Override
         public void loadData(@NonNull String data, @Nullable String mimeType, @Nullable String encoding) {
             openedByUrl = null;
             d("loadData " + data + " " + mimeType + " " + encoding);
-            super.loadData(data, mimeType, encoding);
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.loadData(data, mimeType, encoding));
         }
 
         @Override
         public void loadDataWithBaseURL(@Nullable String baseUrl, @NonNull String data, @Nullable String mimeType, @Nullable String encoding, @Nullable String historyUrl) {
             openedByUrl = null;
             d("loadDataWithBaseURL " + baseUrl + " " + data + " " + mimeType + " " + encoding + " " + historyUrl);
-            super.loadDataWithBaseURL(baseUrl, data, mimeType, encoding, historyUrl);
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.loadDataWithBaseURL(baseUrl, data, mimeType, encoding, historyUrl));
         }
 
         @Override
         public void stopLoading() {
             d("stopLoading");
+            org.unigram.android.proxy.UnigramXrayWebViews.forget(this);
             super.stopLoading();
         }
 
@@ -5385,7 +5400,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         @Override
         public void postUrl(@NonNull String url, @NonNull byte[] postData) {
             d("postUrl " + url + " " + postData);
-            super.postUrl(url, postData);
+            final byte[] unigramPostData = postData.clone();
+            org.unigram.android.proxy.UnigramXrayWebViews.load(this, () -> super.postUrl(url, unigramPostData));
         }
 
         @Override

@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getCurrencyExpDivider;
 import static org.telegram.messenger.LocaleController.getString;
@@ -59,6 +61,8 @@ import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 
+import org.unigram.android.privacy.UnigramPrivacyPolicy;
+import org.unigram.shared.contracts.UnigramTelemetryCategory;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BillingController;
@@ -1237,7 +1241,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                     }
                     if (fragment != null && fragment.getParentActivity() instanceof LaunchActivity) {
                         try {
-                            fragment.getFragmentView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!UnigramChatSettings.bool("DisableVibration")) fragment.getFragmentView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
                         ((LaunchActivity) fragment.getParentActivity()).getFireworksOverlay().start();
                     }
@@ -2301,6 +2305,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     }
 
     public static void sentShowScreenStat(String source) {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.PREMIUM_APP_LOG)) {
+            return;
+        }
         ConnectionsManager connectionsManager = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
         TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
@@ -2331,6 +2338,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     }
 
     public static void sentPremiumButtonClick() {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.PREMIUM_APP_LOG)) {
+            return;
+        }
         TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
         TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
         event.time = ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
@@ -2344,6 +2354,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     }
 
     public static void sentPremiumBuyCanceled() {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.PREMIUM_APP_LOG)) {
+            return;
+        }
         TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
         TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
         event.time = ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
@@ -2357,6 +2370,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     }
 
     public static void sentShowFeaturePreview(int currentAccount, int type) {
+        if (!UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.PREMIUM_APP_LOG)) {
+            return;
+        }
         TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
         TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
         event.time = ConnectionsManager.getInstance(currentAccount).getCurrentTime();

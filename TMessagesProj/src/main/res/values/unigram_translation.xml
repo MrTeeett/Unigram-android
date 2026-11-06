@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Translation strings from NagramX-Privacy; see .fork/donor-translation.json. -->
+<resources>
+    <string name="AITranslatorSettings">AI Translator</string>
+    <string name="ApiKeyNotSet">API Key is not configured.</string>
+    <string name="ArticleTranslationProvider">Article Translation Provider</string>
+    <string name="DeepLTranslateKey">DeepL API Key</string>
+    <string name="DeepLTranslateKeyNotice">Configure DeepL API Key, leave blank to use built-in credentials.</string>
+    <string name="EnableSeparateArticleTranslator">Use a Different Provider for Article</string>
+    <string name="Experimental">Experimental</string>
+    <string name="GoogleCloudTransKeyNotice">If you set up a Google Cloud Trans Key, the cloud translation API will be called instead of submitting a fake form to the web version when translating (faster, stable and saving traffic).</string>
+    <string name="GoogleTranslateExp">Use New Google Translate</string>
+    <string name="HowToObtain">How to obtain?</string>
+    <string name="InstantViewTranslation">Instant View</string>
+    <string name="KeepTranslatorPreferences">Keep Translator Preferences</string>
+    <string name="KeepTranslatorPreferencesNotice">Preserve the current translator settings when changing App language.</string>
+    <string name="LlmApiKey">API Key</string>
+    <string name="LlmApiKeyNotice">Enter one or more API keys, separated by commas (e.g., key1,key2). Multiple keys will be used in rotation.</string>
+    <string name="LlmApiUrl">API URL</string>
+    <string name="LlmApiUrlDefault" translatable="false">https://generativelanguage.googleapis.com/v1beta/openai</string>
+    <string name="LlmApiUrlHint" translatable="false">https://api.openai.com/v1</string>
+    <string name="LlmApiUrlNotice">API base URL. Defaults to the Gemini OpenAI-compatible endpoint if left blank.</string>
+    <string name="LlmContextSize">Context messages</string>
+    <string name="LlmModelName">Model</string>
+    <string name="LlmModelNameDefault" translatable="false">gemini-flash-latest</string>
+    <string name="LlmModelsLoadFailed">Failed to load model list.</string>
+    <string name="LlmProviderCerebrasModel" translatable="false">gpt-oss-120b</string>
+    <string name="LlmProviderCustom">Custom</string>
+    <string name="LlmProviderDeepSeekModel" translatable="false">deepseek-v4-flash</string>
+    <string name="LlmProviderGeminiKey">Gemini API Key</string>
+    <string name="LlmProviderGeminiModel" translatable="false">gemini-flash-lite-latest</string>
+    <string name="LlmProviderGroqModel" translatable="false">openai/gpt-oss-120b</string>
+    <string name="LlmProviderOllamaCloudModel" translatable="false">gemma4:31b</string>
+    <string name="LlmProviderOpenAIKey">OpenAI API Key</string>
+    <string name="LlmProviderOpenAIModel" translatable="false">gpt-5.6-luna</string>
+    <string name="LlmProviderOpenRouterModel" translatable="false">openrouter/free</string>
+    <string name="LlmProviderPreset">Model Provider</string>
+    <string name="LlmProviderVercelAIGatewayModel" translatable="false">google/gemma-4-31b-it</string>
+    <string name="LlmProviderXAIModel" translatable="false" />
+    <string name="LlmSystemPrompt">System Prompt</string>
+    <string name="LlmSystemPromptHint">You are a professional translator.</string>
+    <string name="LlmSystemPromptNotice">Define the AI\'s role and behavior.\n\nThis prompt sets the tone, personality, and limitations for the AI. Consider describing what type of assistant the AI should be.</string>
+    <string name="LlmTemperature">Temperature</string>
+    <string name="LlmTest">Test</string>
+    <string name="LlmTestResultDuration">Duration</string>
+    <string name="LlmTestResultHttpStatusCode">HTTP Code</string>
+    <string name="LlmTestResultResponse">Response</string>
+    <string name="LlmUseContext">Use Context</string>
+    <string name="LlmUseContextInAutoTranslate">Use Context in Auto Translate</string>
+    <string name="LlmUseContextInAutoTranslateNotice">May increase token usage and latency.</string>
+    <string name="LlmUseContextNotice">Improves translation quality at the cost of more tokens.</string>
+    <string name="LlmUserPrompt">User Prompt</string>
+    <string name="LlmUserPromptHint">Translate @text to @toLang.</string>
+    <string name="LlmUserPromptNotice">Use @text as a placeholder for the original message, and @toLang for the target language (optional).\n\nLeaving this blank will use the default prompt.</string>
+    <string name="More">More</string>
+    <string name="PreferredTranslateTargetLang">Custom preferred language list</string>
+    <string name="PreferredTranslateTargetLangExample">e.g. ja, zh_cn, zh_tw</string>
+    <string name="PreferredTranslateTargetLangName">Preferred Languages</string>
+    <string name="ProviderDeepLTranslate">DeepL Translate</string>
+    <string name="ProviderGoogleTranslate">Google Translate</string>
+    <string name="ProviderLLMTranslator">AI Translator</string>
+    <string name="ProviderLingocloud">LingoCloud Translate</string>
+    <string name="ProviderMicrosoftTranslator">Bing Translator</string>
+    <string name="ProviderRealMicrosoftTranslator">Microsoft Translator</string>
+    <string name="ProviderTelegramAPI">Telegram API</string>
+    <string name="ProviderTranSmartTranslate">TranSmart Translator</string>
+    <string name="ProviderYandexTranslate">Yandex Translate</string>
+    <string name="TelegramUIAutoTranslate">Translate Entire Chats</string>
+    <string name="TransToLang">Target Language</string>
+    <string name="Translate">Translate</string>
+    <string name="TranslateApiUnsupported">The translation provider you selected don\'t support your language.</string>
+    <string name="TranslationProvider">Translation Provider</string>
+    <string name="TranslationTargetApp">Follow App</string>
+    <string name="TranslatorKeepMarkdown">Keep Markdown</string>
+    <string name="TranslatorMode">With Original Text</string>
+    <string name="TranslatorOptions">Options</string>
+    <string name="TranslatorSettings">Translator</string>
+    <string name="TranslatorWithOriginalTextManualOnly">Manual Only</string>
+    <string name="TranslatorWithOriginalTextOff">Off</string>
+    <string name="TranslatorWithOriginalTextOn">On</string>
+<string name="TranslateMessageLLM">Translate with AI</string>
+<string name="ChangeTranslateProvider">Change Provider</string>
+<string name="TranslateFailed">Translate server error</string>
+<string name="UndoTranslate">Hide Translation</string>
+<string name="GoogleCloudTransKey">Google Cloud Translate Key</string>
+</resources>

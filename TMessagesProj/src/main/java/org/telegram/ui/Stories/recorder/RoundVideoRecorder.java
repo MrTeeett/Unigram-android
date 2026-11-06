@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories.recorder;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -97,7 +99,7 @@ public class RoundVideoRecorder extends FrameLayout {
                 invalidate();
 
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (!UnigramChatSettings.bool("DisableVibration")) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 } catch (Exception ignore) {}
 
                 AndroidUtilities.runOnUIThread(stopRunnable, MAX_DURATION);

@@ -2892,6 +2892,7 @@ public class TLRPC {
     }
 
     public static class PollAnswer extends TLObject {
+        public String translatedText;
         public int flags;
         public TL_textWithEntities text = new TL_textWithEntities();
         public byte[] option;
@@ -34265,6 +34266,7 @@ public class TLRPC {
     }
 
     public static abstract class Poll extends TLObject {
+        public String translatedQuestion;
 
         public long id;
         public int flags;
@@ -59346,6 +59348,8 @@ public class TLRPC {
 
     //Message start
     public static class Message extends TLObject {
+        public boolean translated;
+        public String translatedMessage;
         public int id;
         public Peer from_id;
         public int from_boosts_applied;

@@ -767,7 +767,7 @@ public class Bulletin {
     //endregion
 
     //region Layouts
-    public abstract static class Layout extends FrameLayout implements Theme.Colorable {
+    public abstract static class Layout extends org.unigram.android.settings.UnigramHaptic.FrameLayout implements Theme.Colorable {
 
         private final List<Callback> callbacks = new ArrayList<>();
         public boolean transitionRunningEnter;

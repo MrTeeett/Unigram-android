@@ -25,6 +25,7 @@ import androidx.media3.datasource.TransferListener;
 
 import org.telegram.messenger.FileLoader;
 
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 
@@ -86,21 +87,18 @@ public final class EncryptedFileDataSource extends BaseDataSource {
     }
 
     @Override
-    public int read(byte[] buffer, int offset, int length) {
+    public int read(byte[] buffer, int offset, int length) throws IOException {
         if (length == 0) {
             return 0;
         } else if (bytesRemaining == 0) {
             return C.RESULT_END_OF_INPUT;
         }
         length = min(length, bytesRemaining);
-        try {
-            fileInputStream.read(buffer, offset, length);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        bytesRemaining -= length;
-        bytesTransferred(length);
-        return length;
+        int read = fileInputStream.read(buffer, offset, length);
+        if (read < 0) throw new EOFException();
+        bytesRemaining -= read;
+        bytesTransferred(read);
+        return read;
     }
 
     @Override

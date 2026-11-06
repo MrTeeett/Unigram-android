@@ -1,0 +1,53 @@
+{
+  "contractVersion": 1,
+  "cases": [
+    {
+      "name": "server entitlement is authoritative",
+      "capabilityId": "F-AI-002",
+      "serverEntitled": true,
+      "localImplemented": false,
+      "alternativeImplemented": true,
+      "expected": "Server"
+    },
+    {
+      "name": "translation provider is an alternative, not fake server access",
+      "capabilityId": "F-AI-002",
+      "serverEntitled": false,
+      "localImplemented": false,
+      "alternativeImplemented": true,
+      "expected": "Alternative"
+    },
+    {
+      "name": "server capability without entitlement or alternative is unavailable",
+      "capabilityId": "F-AI-002",
+      "serverEntitled": false,
+      "localImplemented": false,
+      "alternativeImplemented": false,
+      "expected": "Unavailable"
+    },
+    {
+      "name": "offline Whisper is local",
+      "capabilityId": "F-AI-003",
+      "serverEntitled": false,
+      "localImplemented": true,
+      "alternativeImplemented": false,
+      "expected": "Local"
+    },
+    {
+      "name": "missing local implementation is unavailable",
+      "capabilityId": "F-PRIV-004",
+      "serverEntitled": true,
+      "localImplemented": false,
+      "alternativeImplemented": false,
+      "expected": "Unavailable"
+    },
+    {
+      "name": "local settings do not depend on Telegram entitlement",
+      "capabilityId": "F-SET-001",
+      "serverEntitled": false,
+      "localImplemented": true,
+      "alternativeImplemented": false,
+      "expected": "Local"
+    }
+  ]
+}

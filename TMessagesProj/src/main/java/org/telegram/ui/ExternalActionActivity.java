@@ -70,10 +70,17 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
 
     private Runnable lockRunnable;
 
+    private boolean unigramProfileRedirected;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        ApplicationLoader.postInitApplication();
-
+        if (!org.unigram.android.security.UnigramDeviceProfile.startApplication()) {
+            super.onCreate(savedInstanceState);
+            unigramProfileRedirected = true;
+            org.unigram.android.security.UnigramDeviceProfile.showGate(this);
+            finish();
+            return;
+        }
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setTheme(R.style.Theme_TMessages);
         getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
@@ -507,6 +514,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
 
     @Override
     protected void onPause() {
+        if (unigramProfileRedirected) { super.onPause(); return; }
         super.onPause();
         actionBarLayout.onPause();
         if (AndroidUtilities.isTablet() && layersActionBarLayout != null) {
@@ -521,12 +529,14 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
 
     @Override
     protected void onDestroy() {
+        if (unigramProfileRedirected) { super.onDestroy(); return; }
         super.onDestroy();
         onFinish();
     }
 
     @Override
     protected void onResume() {
+        if (unigramProfileRedirected) { super.onResume(); return; }
         super.onResume();
         actionBarLayout.onResume();
         if (AndroidUtilities.isTablet() && layersActionBarLayout != null) {

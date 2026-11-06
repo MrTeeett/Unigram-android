@@ -2703,7 +2703,7 @@ public class LocaleController {
         isRTL = lang.length() == 2 && (lang.equals("ar") || lang.equals("fa") || lang.equals("he") || lang.equals("iw")) ||
                 lang.startsWith("ar_") || lang.startsWith("fa_") || lang.startsWith("he_") || lang.startsWith("iw_")
                 || currentLocaleInfo != null && currentLocaleInfo.isRtl;
-        nameDisplayOrder = lang.equals("ko") ? 2 : 1;
+        nameDisplayOrder = org.unigram.android.settings.UnigramGeneralSettings.integer("NameOrder") == 0 ? 2 : 1;
 
         formatterBoostExpired = null;
         formatterGiveawayCard = null;
@@ -2890,6 +2890,10 @@ public class LocaleController {
     }
 
     public static String formatShortNumber(int number, int[] rounded) {
+        if (org.unigram.android.settings.UnigramGeneralSettings.bool("DisableNumberRounding")) {
+            if (rounded != null && rounded.length > 0) rounded[0] = number;
+            return Integer.toString(number);
+        }
         StringBuilder K = new StringBuilder();
         int lastDec = 0;
         int KCount = 0;

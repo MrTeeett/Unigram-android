@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="UnigramSettings">Unigram settings</string>
+    <string name="UnigramFeatures">Unigram features</string>
+    <string name="UnigramIconSky">Sky</string>
+    <string name="UnigramIconPeach">Peach</string>
+    <string name="UnigramIconTwilight">Twilight</string>
+    <string name="UnigramIconTelegram">Telegram</string>
+</resources>

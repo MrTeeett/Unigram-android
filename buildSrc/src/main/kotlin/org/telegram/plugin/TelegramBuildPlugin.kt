@@ -21,7 +21,7 @@ class TelegramBuildPlugin : Plugin<Project> {
             ) {
                 localizationFiles.from(
                     project.fileTree("src/main/res") {
-                        include("values-*/strings.xml")
+                        include("values-*/strings.xml", "values-*/unigram_translation.xml", "values-*/unigram_transcription.xml", "values-*/unigram_settings.xml")
                     }
                 )
 

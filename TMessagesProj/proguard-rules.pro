@@ -83,5 +83,11 @@
 -dontwarn org.scilab.forge.jlatexmath.**
 
 # Use -keep to explicitly keep any other classes shrinking would remove
-#-dontoptimize
-#-dontobfuscate
+-keep class org.unigram.android.security.UnigramDeviceProfile { public static *; }
+# JSch resolves algorithm implementations by class name; JNI resolves sync natives.
+-keep class com.jcraft.jsch.** { *; }
+-keep class org.unigram.shared.contracts.UnigramSyncCrypto { *; }
+-dontoptimize
+-dontobfuscate
+-keep class libXray.** { *; }
+-keep class go.** { *; }

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.spoilers;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -217,7 +219,7 @@ public class SpoilersTextView extends TextView implements TextSelectionHelper.Si
         revealGeneration++;
         revealPending = false;
         revealInProgress = false;
-        isSpoilersRevealed = false;
+        isSpoilersRevealed = UnigramChatSettings.bool("showSpoilersDirectly");
         super.setText(text, type);
     }
 

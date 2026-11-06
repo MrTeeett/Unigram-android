@@ -3,7 +3,7 @@ package org.telegram.messenger;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.huawei.hms.push.HmsMessaging;
 
-import org.telegram.messenger.huawei.BuildConfig;
+import org.unigram.messenger.huawei.BuildConfig;
 
 public class HuaweiApplicationLoader extends ApplicationLoader {
     @Override

@@ -1,0 +1,143 @@
+schema_version: 1
+id: settings-sync
+title: Encrypted settings transfer, server and bot synchronization
+catalog_ids:
+  - F-SYNC-001
+platforms:
+  - android
+owners:
+  - android-settings
+owned_paths:
+  - .fork/tests/java/org/unigram/android/settings/UnigramSyncRecoveryTest.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerManagement.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncRecovery.java
+  - TMessagesProj/src/main/assets/unigram_sync_bootstrap
+  - .fork/features/settings-sync.yml
+  - .fork/contracts/settings-sync-registry.v1.json
+  - .fork/contracts/settings-sync-policy.v1.json
+  - .fork/contracts/settings-file-format.v1.json
+  - .fork/contracts/settings-file.v1.json
+  - .fork/docs/settings-sync.md
+  - .fork/docs/bot-sync.md
+  - .fork/tests/check_settings_sync.py
+  - .fork/tests/check_transfer_selection.py
+  - .fork/tests/java/org/unigram/android/settings/UnigramSettingsTransferSelectionTest.java
+  - .fork/tests/check_settings_file.py
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSettingsSync.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSettingsFile.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSettingsFileCrypto.java
+  - TMessagesProj/jni/unigram/settings_file/CMakeLists.txt
+  - TMessagesProj/jni/unigram/settings_file/settings_file_crypto.c
+  - TMessagesProj/jni/unigram/settings_file/settings_file_crypto.h
+  - TMessagesProj/jni/unigram/settings_file/settings_file_jni.c
+  - TMessagesProj/jni/third_party/unigram_sodium/CMakeLists.txt
+  - TMessagesProj/jni/third_party/unigram_sodium/LICENSE
+  - TMessagesProj/jni/third_party/unigram_sodium/libsodium-1.0.22.tar.gz
+  - TMessagesProj/jni/third_party/unigram_sodium/libsodium-1.0.22.tar.gz.minisig
+  - TMessagesProj/jni/third_party/unigram_sodium/provenance.json
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransfer.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransferSelection.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsJournal.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransferActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramBotSync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramBotSyncActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramCloudSettingsDialog.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramCloudSyncSettings.java
+  - TMessagesProj/src/main/res/drawable/unigram_cloud.xml
+  - TMessagesProj/src/main/res/drawable/unigram_cloud_sync.xml
+  - .fork/tests/check_sync_client.py
+  - .fork/tests/check_server_accounts.py
+  - .fork/tests/java/org/unigram/android/settings/UnigramServerAccountsTest.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerAccountsActivity.java
+  - .fork/docs/sync-ssh-dependencies.md
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSyncClient.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSyncCrypto.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramHistorySync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerSync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerSyncActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncCheckpoint.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncHttp.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncJobService.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncSetup.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncSetupActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncWire.java
+  - TMessagesProj/jni/unigram/settings_file/settings_sync_crypto.c
+  - TMessagesProj/jni/unigram/settings_file/settings_sync_crypto.h
+  - TMessagesProj/jni/unigram/settings_file/settings_sync_jni.c
+  - TMessagesProj/src/main/assets/unigram-sync-licenses/bouncycastle-MIT.txt
+  - TMessagesProj/src/main/assets/unigram-sync-licenses/jsch-BSD.txt
+  - TMessagesProj/src/main/assets/unigram-sync-licenses/jsch-jbcrypt-ISC.txt
+  - TMessagesProj/src/main/assets/unigram-sync-licenses/jsch-jzlib-BSD.txt
+  - TMessagesProj/src/main/assets/unigram-sync-licenses/provenance.json
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncPairing.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSyncPairingCode.java
+  - .fork/tests/check_sync_pairing.py
+  - .fork/tests/java/org/unigram/android/settings/UnigramSyncScannerTest.java
+  - .fork/tests/java/org/unigram/android/settings/UnigramSyncPairingTest.java
+integration_paths:
+  - TMessagesProj/jni/CMakeLists.txt
+  - TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+  - TMessagesProj/src/main/java/org/unigram/android/security/UnigramEncryptedPreferences.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGeneralSettings.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatSettings.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/translation/donor/config/ConfigItem.java
+  - TMessagesProj/src/main/AndroidManifest.xml
+  - TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+  - TMessagesProj/build.gradle
+  - TMessagesProj/proguard-rules.pro
+hooks:
+  - optional-telemetry-crash-gateway
+  - unigram-local-transcription-cmakelists-txt
+  - unigram-general-tmessagesproj-src-main-androidmanifest-xml
+  - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-launchactivity-java
+  - telegram-api-gradle-config
+  - unigram-settings-sync-r8
+external_endpoints:
+  - Temporary encrypted pairing requests and replies in the same Telegram account Saved Messages via MTProto
+  - Telegram Mini App CloudStorage for NextAloneBot (user ID 1433866570), via authenticated MTProto
+  - User-configured HTTPS synchronization origin (configured_sync)
+  - User-configured SSH installation host (configured_sync_ssh)
+dependencies:
+  - unigram-settings
+  - network-policy
+  - connection-ledger
+  - device-profile
+upstream_touch_budget:
+  max_files: 6
+  max_hunks: 40
+  max_added_lines: 150
+acceptance_tests:
+  - id: settings-device-pairing-offer
+    kind: native
+    requirement: Follow the local pairing protocol and transport test instructions in .fork/docs/settings-sync.md under a verified 4 GiB cgroup with one compiler job.
+  - id: settings-field-switches
+    kind: native
+    command: python3 -B .fork/tests/check_transfer_selection.py
+  - id: settings-bot-runtime
+    kind: manual
+    requirement: Follow .fork/docs/bot-sync.md for encrypted Android/Desktop transfer, wrong password and corrupt copy rejection, cancellation, selected-field auto-save and scoped deletion.
+  - id: settings-sync-contract
+    kind: static
+    command: python3 -B .fork/tests/check_settings_sync.py
+  - id: settings-sync-native-parity
+    kind: native
+    requirement: Run shared native conformance under verified MemoryMax <= 4 GiB, swap 0 and one compiler job.
+  - id: settings-file-snapshot
+    kind: static
+    command: python3 -B .fork/tests/check_settings_file.py
+  - id: settings-file-native-interop
+    kind: native
+    requirement: Run shared file conformance and four-ABI crypto/JNI linkage under verified MemoryMax <= 4 GiB, swap 0 and one job. Full client compilation and durable store/UI acceptance remain open.
+  - id: settings-transfer-runtime
+    kind: manual
+    requirement: Follow .fork/docs/settings-sync.md; verify encrypted file round trips, per-key approval, unchanged staged network/resources, stale preview, write failures and startup recovery.
+  - id: settings-server-codec-snapshot
+    kind: static
+    command: python3 -B .fork/tests/check_sync_client.py
+  - id: settings-server-accounts-cold-start
+    kind: native
+    command: python3 -B .fork/tests/check_server_accounts.py
+  - id: settings-server-runtime
+    kind: manual
+    requirement: Follow .fork/docs/settings-sync.md for two-device enrollment, offline convergence, SSE, background pause, vault/TLS failures and SSH installation. Full runtime acceptance is pending for this initial WIP implementation.

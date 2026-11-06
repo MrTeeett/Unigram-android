@@ -24,7 +24,7 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 
-public abstract class BaseCell extends ViewGroup implements SizeNotifierFrameLayout.IViewWithInvalidateCallback {
+public abstract class BaseCell extends org.unigram.android.settings.UnigramHaptic.CellLayout implements SizeNotifierFrameLayout.IViewWithInvalidateCallback {
 
     private final class CheckForTap implements Runnable {
         public void run() {

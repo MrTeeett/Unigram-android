@@ -1252,7 +1252,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     buttonState.subText = null;
                 }
             } else {
-                buttonState.text = !getUserConfig().isPremium() && !isChannel ? buttonLocked : (selectedEmojiCollectible != null ? buttonCollectible : buttonUnlocked);
+                buttonState.text = !(getUserConfig().isPremium() || localPremium()) && !isChannel ? buttonLocked : (selectedEmojiCollectible != null ? buttonCollectible : buttonUnlocked);
                 buttonState.subText = null;
             }
             if (getButtonPage() == this) {
@@ -1842,7 +1842,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     @Override
     public boolean onBackPressed(boolean invoked) {
-        if (!isChannel && hasUnsavedChanged() && getUserConfig().isPremium()) {
+        if (!isChannel && hasUnsavedChanged() && (getUserConfig().isPremium() || localPremium())) {
             if (invoked) showUnsavedAlert();
             return false;
         }
@@ -1851,7 +1851,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     @Override
     public boolean isSwipeBackEnabled(MotionEvent event) {
-        if (!isChannel && hasUnsavedChanged() && getUserConfig().isPremium()) {
+        if (!isChannel && hasUnsavedChanged() && (getUserConfig().isPremium() || localPremium())) {
             return false;
         }
         return super.isSwipeBackEnabled(event);
@@ -1882,7 +1882,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         if (isChannel) {
             finishFragment();
         } else {
-            if (!getUserConfig().isPremium()) {
+            if (!(getUserConfig().isPremium() || localPremium())) {
                 showDialog(new PremiumFeatureBottomSheet(PeerColorActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_NAME_COLOR, true));
                 return;
             }
@@ -1946,10 +1946,21 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         });
     }
 
+    private boolean localPremium() { return !isChannel && org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).enabled; }
+
     private boolean applyingName, applyingProfile;
     private boolean applying;
     private void apply() {
-        if (applying || !isChannel && !getUserConfig().isPremium()) {
+        if (localPremium()) {
+            org.unigram.shared.contracts.UnigramLocalPremium.Config current = org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount);
+            boolean saved = org.unigram.android.settings.UnigramPremiumSettings.set(currentAccount,
+                    current.colors(namePage.selectedColor, profilePage.selectedColor, namePage.selectedEmoji, profilePage.selectedEmoji));
+            if (saved) finishFragment();
+            else org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                    org.unigram.android.settings.UnigramGhostSettings.label("Не удалось сохранить оформление", "Could not save appearance")).show();
+            return;
+        }
+        if (applying || !isChannel && !(getUserConfig().isPremium() || localPremium())) {
             return;
         }
 

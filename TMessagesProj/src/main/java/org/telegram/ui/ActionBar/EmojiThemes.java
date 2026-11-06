@@ -31,7 +31,7 @@ import org.telegram.ui.ActionBar.theme.ThemeKey;
 import org.telegram.ui.Components.RLottieDrawable;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -583,7 +583,7 @@ public class EmojiThemes {
         File file = getWallpaperThumbFile(themeId);
         if (bitmap == null && file.exists() && file.length() > 0) {
             try {
-                bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
+                bitmap = org.unigram.android.security.UnigramProfileFiles.decodeFile(file.getAbsolutePath());
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -621,7 +621,7 @@ public class EmojiThemes {
                 }
                 final Bitmap saveBitmap = resultBitmap;
                 Utilities.globalQueue.postRunnable(() -> {
-                    try (FileOutputStream outputStream = new FileOutputStream(file)) {
+                    try (OutputStream outputStream = org.unigram.android.security.UnigramProfileFiles.output(file)) {
                         saveBitmap.compress(Bitmap.CompressFormat.PNG, 87, outputStream);
                     } catch (Exception e) {
                         FileLog.e(e);

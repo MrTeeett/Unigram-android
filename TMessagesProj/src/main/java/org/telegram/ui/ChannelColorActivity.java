@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.unigram.android.security.UnigramProfileFiles;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -103,7 +105,6 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.PreviewView;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -2029,7 +2030,7 @@ public class ChannelColorActivity extends BaseFragment implements NotificationCe
             }
             boolean finished = false;
             File file = new File(themeInfo.pathToFile);
-            try (FileInputStream stream = new FileInputStream(file)) {
+            try (UnigramProfileFiles.Input stream = UnigramProfileFiles.input(file)) {
                 int currentPosition = 0;
                 int idx;
                 int read;
@@ -2138,7 +2139,7 @@ public class ChannelColorActivity extends BaseFragment implements NotificationCe
                     if (finished || previousPosition == currentPosition) {
                         break;
                     }
-                    stream.getChannel().position(currentPosition);
+                    stream.position(currentPosition);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);

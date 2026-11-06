@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "nx-shared",
+    "commit": "de1bc1313ac189d35da8285d1a19629402d96856"
+  },
+  "files": [
+    {
+      "path": ".fork/contracts/capabilities.v1.json",
+      "sourcePath": "catalogs/capabilities.v1.json",
+      "sha256": "c200f98e4f6e5433e047ed908c1698c397097cc96413859fda7df244d1b1812c"
+    },
+    {
+      "path": ".fork/contracts/capability-resolution.v1.json",
+      "sourcePath": "vectors/capability-resolution.v1.json",
+      "sha256": "51b3392f0a313f2a9cc7add265557b4fe449f3f63176f8f96b2d03b369f75f92"
+    },
+    {
+      "path": ".fork/contracts/translation-providers.v1.json",
+      "sourcePath": "catalogs/translation-providers.v1.json",
+      "sha256": "06d7b3aebdd8af5c987e003f7ced18aea37ba2520760c7dbcbfaf2ffea0487b4"
+    },
+    {
+      "path": ".fork/schemas/capability-catalog.schema.json",
+      "sourcePath": "schemas/capability-catalog.schema.json",
+      "sha256": "5d46e1365e523e9b32d1cd90984830630b57454054c78c35f1cc344ed92d2946"
+    },
+    {
+      "path": ".fork/schemas/settings-v1.schema.json",
+      "sourcePath": "schemas/settings-v1.schema.json",
+      "sha256": "e11dfe03d68e6fc80470dd08b7e527f946753921229dab52c48c912a2cc822b3"
+    },
+    {
+      "path": ".fork/schemas/translation-provider-catalog.schema.json",
+      "sourcePath": "schemas/translation-provider-catalog.schema.json",
+      "sha256": "748ecef7f7e954fd53e576ae9f21e21965eca1e922b19957c8e7af302329a84e"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramCapabilityId.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxCapabilityId.java",
+      "sha256": "2ae8eb3cf10b9b71f6902734dca52aec432b058bc6e13fb60dd0f1c41bee4115"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramCapabilityResolution.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxCapabilityResolution.java",
+      "sha256": "459a92777a6fc21df1fbcdeb77d2e5e3d7d1d9fc24eff280336e146b65f051f3"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramConnectionLedgerEntry.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxConnectionLedgerEntry.java",
+      "sha256": "132b931913cbbd06fdc2e5f81c025dc010702902597a34062f0b74e22fe224d1"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkDecision.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxNetworkDecision.java",
+      "sha256": "ebf19fa20396a02a6bfb8870329302179d9809af41296a0eb58c6f3fa3e7bd2e"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkDecisionReason.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxNetworkDecisionReason.java",
+      "sha256": "781c0e810a97760a51227b0abb5c4ceca901bcdd0a31e8fab7e58b7227aa8e7c"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkPolicy.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxNetworkPolicy.java",
+      "sha256": "0a5605e7c587de9f0bc196ebe1f21d946f2084b81631d1a70fbf92c705510324"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramNetworkPurpose.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxNetworkPurpose.java",
+      "sha256": "e99bc7e4b77ed736f5f3a5bbd77126ab7f051b27d3ab1dbc9ef53f741a991b65"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramTelemetryCategory.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxTelemetryCategory.java",
+      "sha256": "98aa183891640d84d05b63ac8dd12ec0e010dbe6b58ad4e5d5c9bfda2d9c8f42"
+    },
+    {
+      "path": "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramTranslationProviderId.java",
+      "sourcePath": "generated/android/org/nx/shared/contracts/NxTranslationProviderId.java",
+      "sha256": "ff322d81a67f80423f3ca90deb0f0e953ee4cdc638a262254832973ce20df119"
+    }
+  ]
+}

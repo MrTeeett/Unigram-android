@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -173,7 +175,7 @@ public class StealthModeAlert extends BottomSheet {
 
                     }));
                     try {
-                        containerView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (!UnigramChatSettings.bool("DisableVibration")) containerView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     } catch (Exception ignored) {}
                     dismiss();
                     if (type == TYPE_FROM_STORIES) {

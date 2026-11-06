@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
+project(NXAndroid LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -167,15 +168,8 @@ target_compile_features(wallet_engine_jni PRIVATE cxx_std_20)
 set_target_properties(wallet_engine_jni PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(wallet_engine_jni PRIVATE wallet_engine_cpp)
 
-#sqlite
-add_library(sqlite STATIC
-        sqlite/sqlite3.c)
-target_compile_options(sqlite PUBLIC
-        -fno-strict-aliasing -Oz)
-set_target_properties(sqlite PROPERTIES
-        ANDROID_ARM_MODE arm)
-target_compile_definitions(sqlite PUBLIC
-        NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
+# SQLCipher is supplied by the official Gradle AAR and loaded with dlopen.
+# Keep sqlite/sqlite3.h as the compatible public C ABI declaration only.
 
 #breakpad
 add_library(breakpad STATIC
@@ -213,6 +207,8 @@ include(${CMAKE_HOME_DIRECTORY}/voip/CMakeLists.txt)
 
 set(NATIVE_LIB "tmessages.49")
 
+add_subdirectory(unigram/settings_file)
+
 #tmessages
 add_library(${NATIVE_LIB} SHARED
         jni.c
@@ -221,6 +217,10 @@ add_library(${NATIVE_LIB} SHARED
         image.cpp
         intro/IntroRenderer.c
         SqliteWrapper.cpp
+        unigram/profile/profile_jni.cpp
+        unigram/profile/sqlcipher_api.cpp
+        unigram/settings_file/settings_file_jni.c
+        unigram/settings_file/settings_sync_jni.c
         utilities.cpp
         gifvideo.cpp
         lottie.cpp
@@ -300,6 +300,7 @@ target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,common-page-size=16384")
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 target_link_libraries(${NATIVE_LIB}
+        unigram_settings_file_crypto
         -Wl,--whole-archive rnnoise openh264 voipandroid -Wl,--no-whole-archive
         webrtc_absl
         tgcalls
@@ -310,7 +311,6 @@ target_link_libraries(${NATIVE_LIB}
         tlottie
         wallet_engine_jni
         wallet_engine_cpp
-        sqlite
         swscale
         avformat
         avcodec
@@ -324,6 +324,7 @@ target_link_libraries(${NATIVE_LIB}
         avutil
         ssl
         crypto
+        dl
         jnigraphics
         log
         z
@@ -342,3 +343,7 @@ target_link_libraries(${NATIVE_LIB}
 
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()
+
+# Unigram-BEGIN: local Whisper transcription
+include(${CMAKE_CURRENT_LIST_DIR}/unigram_whisper.cmake)
+# Unigram-END: local Whisper transcription

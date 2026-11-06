@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -98,6 +100,7 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
         nextStickerToSendView.setAlpha(0f);
         ScaleStateListAnimator.apply(nextStickerToSendView);
         updateLayout();
+        if (UnigramChatSettings.bool("DontSendGreetingSticker")) stickerContainer.setVisibility(GONE);
 
         updateColors();
 

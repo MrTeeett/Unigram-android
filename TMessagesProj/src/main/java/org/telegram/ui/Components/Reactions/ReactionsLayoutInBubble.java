@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.Reactions;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -196,7 +198,7 @@ public class ReactionsLayoutInBubble {
                     boolean hasPaidReaction = false;
                     for (int i = 0; i < messageObject.messageOwner.reactions.results.size(); i++) {
                         TLRPC.ReactionCount reactionCount = messageObject.messageOwner.reactions.results.get(i);
-                        if (reactionCount.reaction instanceof TLRPC.TL_reactionPaid) {
+                        if (!UnigramChatSettings.bool("PremiumItemStarInReactions") && reactionCount.reaction instanceof TLRPC.TL_reactionPaid) {
                             hasPaidReaction = true;
                         }
                         if (reactionCount.reaction instanceof TLRPC.TL_reactionEmoji) {

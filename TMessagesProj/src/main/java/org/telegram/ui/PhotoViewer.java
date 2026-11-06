@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -428,6 +430,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         return videoSurfaceView;
     }
 
+    private static final boolean centerTitle = org.unigram.android.settings.UnigramGeneralSettings.integer("CenterActionBarTitleType") != 0
+            && org.unigram.android.settings.UnigramGeneralSettings.integer("CenterActionBarTitleType") != 2;
+
     private static class PhotoViewerActionBarContainer extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
         private FrameLayout container;
@@ -439,7 +444,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             super(context);
 
             container = new FrameLayout(context);
-            container.setPadding(dp(72 - 16), 0, 0, 0);
+            container.setPadding(centerTitle ? 0 : dp(72 - 16), 0, 0, 0);
             addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
             titleLayout = new FrameLayout(context) {
@@ -450,31 +455,31 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             };
             titleLayout.setPivotX(dp(16));
-            titleLayout.setPadding(dp(16), 0, 0, 0);
+            titleLayout.setPadding(centerTitle ? 0 : dp(16), centerTitle ? dp(17) : 0, 0, 0);
             titleLayout.setClipToPadding(false);
             container.addView(titleLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
             titleTextView = new SimpleTextView[2];
             for (int i = 0; i < 2; ++i) {
                 titleTextView[i] = new SimpleTextView(context);
-                titleTextView[i].setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                titleTextView[i].setGravity(centerTitle ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
                 titleTextView[i].setTextColor(0xffffffff);
-                titleTextView[i].setTextSize(20);
+                titleTextView[i].setTextSize(centerTitle ? 18 : 20);
                 titleTextView[i].setTypeface(AndroidUtilities.bold());
                 titleTextView[i].setDrawablePadding(dp(4));
                 titleTextView[i].setScrollNonFitText(true);
-                titleLayout.addView(titleTextView[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+                titleLayout.addView(titleTextView[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, centerTitle ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL, centerTitle ? 96 : 0, 0, centerTitle ? 96 : 0, 0));
             }
 
             subtitleTextView = new AnimatedTextView(context, true, false, false);
             subtitleTextView.setAnimationProperties(.4f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
             subtitleTextView.setTextSize(dp(14));
-            subtitleTextView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            subtitleTextView.setGravity(centerTitle ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
             subtitleTextView.setTextColor(0xffffffff);
             subtitleTextView.setEllipsizeByGradient(true);
             subtitleTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             subtitleTextView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            container.addView(subtitleTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, Gravity.LEFT | Gravity.TOP, 16, 0, 0, 0));
+            container.addView(subtitleTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, centerTitle ? Gravity.CENTER_HORIZONTAL | Gravity.TOP : Gravity.LEFT | Gravity.TOP, centerTitle ? 0 : 16, 0, 0, 0));
         }
 
         public void setTextShadows(boolean applyShadows) {
@@ -584,15 +589,15 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
 
                 final boolean isLandscape = AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y;
-                final int subtitleTranslation = dp((haveSubtitle ? 30 : 33) - (isLandscape ? 6 : 0));
+                final int subtitleTranslation = dp((haveSubtitle ? 30 : 33) - (isLandscape ? 6 : 0) + (centerTitle ? 3 : 0));
 
                 if (animated) {
                     ArrayList<Animator> arrayList = new ArrayList<>();
                     arrayList.add(ObjectAnimator.ofFloat(subtitleTextView, View.ALPHA, haveSubtitle ? 1 : 0));
                     arrayList.add(ObjectAnimator.ofFloat(subtitleTextView, View.TRANSLATION_Y, subtitleTranslation));
-                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.TRANSLATION_Y, haveSubtitle ? dp(-12) : 0));
-                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.SCALE_X, haveSubtitle ? .87f : 1));
-                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.SCALE_Y, haveSubtitle ? .87f : 1));
+                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.TRANSLATION_Y, haveSubtitle ? dp(-12 - (centerTitle ? 3 : 0)) : 0));
+                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.SCALE_X, haveSubtitle && !centerTitle ? .87f : 1));
+                    arrayList.add(ObjectAnimator.ofFloat(titleLayout, View.SCALE_Y, haveSubtitle && !centerTitle ? .87f : 1));
                     subtitleAnimator = new AnimatorSet();
                     subtitleAnimator.playTogether(arrayList);
                     subtitleAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -600,9 +605,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 } else {
                     subtitleTextView.setAlpha(haveSubtitle ? 1 : 0);
                     subtitleTextView.setTranslationY(subtitleTranslation);
-                    titleLayout.setTranslationY(haveSubtitle ? dp(-12) : 0);
-                    titleLayout.setScaleX(haveSubtitle ? .87f : 1);
-                    titleLayout.setScaleY(haveSubtitle ? .87f : 1);
+                    titleLayout.setTranslationY(haveSubtitle ? dp(-12 - (centerTitle ? 3 : 0)) : 0);
+                    titleLayout.setScaleX(haveSubtitle && !centerTitle ? .87f : 1);
+                    titleLayout.setScaleY(haveSubtitle && !centerTitle ? .87f : 1);
                 }
             }
             subtitleTextView.setText(subtitle, animated);
@@ -621,6 +626,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         private ValueAnimator rightPaddingAnimator;
         private float rightPadding;
         public void updateRightPadding(float rightPadding, boolean animated) {
+            if (centerTitle) return;
             if (rightPaddingAnimator != null) {
                 rightPaddingAnimator.cancel();
                 rightPaddingAnimator = null;
@@ -1448,7 +1454,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         bottomSheet.scrollNavBar = true;
         bottomSheet.show();
         try {
-            containerView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!UnigramChatSettings.bool("DisableVibration")) containerView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignore) {}
         bottomSheet.setItemColor(0,0xffffffff, 0xffffffff);
         bottomSheet.setItemColor(1,0xffffffff, 0xffffffff);
@@ -2162,6 +2168,34 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private Rect hitRect = new Rect();
 
+    private static final int unigramCopyPhoto = 7300, unigramCopyFrame = 7301, unigramForwardNoAuthor = 7302, unigramSetProfilePhoto = 7303, unigramScanQr = 7304;
+
+    private String unigramMediaTitle(String key) {
+        return org.unigram.android.settings.UnigramChatSettings.localized(org.unigram.android.settings.UnigramChatSettings.metadata(key).optJSONObject("title"));
+    }
+
+    private File unigramCurrentMediaFile() {
+        if (currentMessageObject != null) {
+            if (currentMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage && currentMessageObject.messageOwner.media.webpage != null && currentMessageObject.messageOwner.media.webpage.document == null) {
+                return FileLoader.getInstance(currentAccount).getPathToAttach(getFileLocation(currentIndex, null), true);
+            }
+            return org.unigram.android.settings.UnigramMediaClipboard.source(currentMessageObject);
+        } else if (currentFileLocationVideo != null) {
+            return FileLoader.getInstance(currentAccount).getPathToAttach(getFileLocation(currentFileLocationVideo), getFileLocationExt(currentFileLocationVideo), avatarsDialogId != 0 || isEvent);
+        } else if (pageBlocksAdapter != null) {
+            return pageBlocksAdapter.getFile(currentIndex);
+        }
+        return null;
+    }
+
+    private boolean unigramCanCopyMedia() {
+        return (avatarsDialogId == 0 || !MessagesController.getInstance(currentAccount).isPeerNoForwards(avatarsDialogId))
+                && (currentMessageObject == null || (!MessagesController.getInstance(currentAccount).isPeerNoForwards(currentMessageObject.getDialogId())
+                && !currentMessageObject.hasRevealedExtendedMedia() && !currentMessageObject.messageOwner.noforwards
+                && !currentMessageObject.isVoiceOnce() && !currentMessageObject.isRoundOnce()
+                && !currentMessageObject.needDrawBluredPreview()));
+    }
+
     private final static int gallery_menu_quality = 1;
     private final static int gallery_menu_save = 2;
     private final static int gallery_menu_showall = 3;
@@ -2180,6 +2214,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_share2 = 16;
     private final static int gallery_menu_speed = 17;
     private final static int gallery_menu_paint = 18;
+    private final static int gallery_menu_paint2 = 1001;
+    private final static int gallery_menu_send_forward = 201;
     private final static int gallery_menu_translate = 19;
     private final static int gallery_menu_hide_translation = 20;
     private final static int gallery_menu_reply = 21;
@@ -5199,7 +5235,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     enableStickerMode(null, null, false, null);
                     prepareSegmentImage();
                     ContentPreviewViewer.getInstance().setStickerSetForCustomSticker(null);
-                } else if (id == gallery_menu_send) {
+                } else if (id == gallery_menu_send || id == gallery_menu_send_forward || id == unigramForwardNoAuthor) {
                     if (currentMessageObject == null || !(parentActivity instanceof LaunchActivity)) {
                         return;
                     }
@@ -5221,7 +5257,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
 
                     if (isChannel && msgs.size() <= 1) {
-                        showShareAlert(msgs);
+                        showShareAlert(msgs, id == unigramForwardNoAuthor);
                     } else if (msgs.size() > 1) {
                         boolean photos = true;
                         for (int i = 0; i < msgs.size(); ++i) {
@@ -5238,10 +5274,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                                 .setNegativeButton((photos ? getString("ThisPhoto", R.string.ThisPhoto) : getString("ThisMedia", R.string.ThisMedia)), (di, a) -> {
                                     ArrayList<MessageObject> singleMessage = new ArrayList<>(1);
                                     singleMessage.add(currentMessageObject);
-                                    showShareAlert(singleMessage);
+                                    showShareAlert(singleMessage, id == unigramForwardNoAuthor);
                                 })
                                 .setPositiveButton(photos ? LocaleController.formatPluralString("AllNPhotos", msgs.size()) : LocaleController.formatPluralString("AllNMedia", msgs.size()), (di, a) -> {
-                                    showShareAlert(msgs);
+                                    showShareAlert(msgs, id == unigramForwardNoAuthor);
                                 })
                                 .setNeutralButton(getString("Cancel", R.string.Cancel), (di, a) -> {
                                     di.dismiss();
@@ -5313,7 +5349,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         ((LaunchActivity) parentActivity).presentFragment(fragment, false, true);
                         closePhoto(false, false);
                     }
-                } else if (id == gallery_menu_paint) {
+                } else if (id == gallery_menu_paint || id == gallery_menu_paint2) {
                     openCurrentPhotoInPaintModeForSelect();
                 } else if (id == gallery_menu_delete2) {
                     if (parentActivity == null || placeProvider == null) {
@@ -5344,7 +5380,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         } else {
                             builder.setMessage(LocaleController.formatString("AreYouSureDeleteVideo", R.string.AreYouSureDeleteVideo));
                         }
-                    } else if (currentMessageObject != null && currentMessageObject.isGif()) {
+                    } else if (currentMessageObject != null && currentMessageObject.isGif() && UnigramChatSettings.bool("TakeGIFasVideo")) {
                         builder.setTitle(getString("AreYouSureDeleteGIFTitle", R.string.AreYouSureDeleteGIFTitle));
                         if (isChannel) {
                             builder.setMessage(LocaleController.formatString("AreYouSureDeleteGIFEveryone", R.string.AreYouSureDeleteGIFEveryone));
@@ -5615,6 +5651,38 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     if (containerView != null) {
                         BulletinFactory.of(containerView, resourcesProvider).createDownloadBulletin(BulletinFactory.FileType.GIF, resourcesProvider).show();
                     }
+                } else if (id == unigramCopyPhoto || id == unigramCopyFrame) {
+                    if (!unigramCanCopyMedia()) return;
+                    final Long frame = id == unigramCopyFrame ? (videoPlayer == null ? 0L : videoPlayer.getCurrentPosition()) : null;
+                    org.unigram.android.settings.UnigramMediaClipboard.copy(unigramCurrentMediaFile(), false, frame, success -> {
+                        if (!isVisible || containerView == null) return;
+                        BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(success ? R.raw.copy : R.raw.error,
+                                org.unigram.android.settings.UnigramChatSettings.russian()
+                                        ? (success ? "Изображение скопировано" : "Не удалось скопировать изображение")
+                                        : (success ? "Image copied" : "Could not copy image")).show();
+                    });
+                } else if (id == unigramScanQr) {
+                    if (!unigramCanCopyMedia()) return;
+                    org.unigram.android.settings.UnigramQrReader.read(parentActivity, unigramCurrentMediaFile(),
+                            videoPlayer == null ? null : videoPlayer.getCurrentPosition(), resourcesProvider);
+                } else if (id == unigramSetProfilePhoto) {
+                    if (!unigramCanCopyMedia()) return;
+                    final BaseFragment fragment = parentFragment;
+                    final File file = unigramCurrentMediaFile();
+                    if (fragment == null || fragment.getParentLayout() == null || file == null || !file.isFile()) return;
+                    ArrayList<Object> entries = new ArrayList<>();
+                    entries.add(new MediaController.PhotoEntry(0, 0, 0, file.getAbsolutePath(), 0, false, 0, 0, 0));
+                    openPhotoForSelect(entries, 0, PhotoViewer.SELECT_TYPE_AVATAR, false, new EmptyPhotoViewerProvider() {
+                        @Override
+                        public void sendButtonPressed(int index, VideoEditedInfo info, boolean notify, int date, int repeat, boolean forceDocument) {
+                            MediaController.PhotoEntry entry = (MediaController.PhotoEntry) entries.get(0);
+                            if (entry.imagePath != null && fragment.getParentLayout() != null) {
+                                org.telegram.messenger.utils.PhotoUtilities.setImageAsAvatar(entry, fragment, null);
+                            }
+                        }
+                        @Override public boolean allowCaption() { return false; }
+                        @Override public boolean canScrollAway() { return false; }
+                    }, null);
                 } else if (id == gallery_menu_set_as_main) {
                     TLRPC.Photo photo = avatarsArr.get(currentIndex);
                     if (photo == null || photo.sizes.isEmpty()) {
@@ -5908,6 +5976,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         });
         galleryGap = menuItem.addColoredGap();
         galleryGap.setColor(0xff181818);
+        menuItem.addSubItem(gallery_menu_paint2, R.drawable.msg_header_draw, getString(R.string.EditPhoto)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(gallery_menu_send_forward, R.drawable.msg_forward, getString(R.string.Forward)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.hideSubItem(gallery_menu_paint2);
+        menuItem.hideSubItem(gallery_menu_send_forward);
         menuItem.addSubItem(gallery_menu_openin, R.drawable.msg_openin, getString(R.string.OpenInExternalApp)).setColors(0xfffafafa, 0xfffafafa);
         pipItem = menuItem.addSubItem(gallery_menu_pip, R.drawable.menu_video_pip, getString(R.string.PipMinimize)).setColors(0xfffafafa, 0xfffafafa);
         allMediaItem = menuItem.addSubItem(gallery_menu_showall, R.drawable.msg_media, getString(R.string.ShowAllMedia));
@@ -5925,6 +5997,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.addSubItem(gallery_menu_hide_translation, R.drawable.msg_translate, getString(R.string.HideTranslation)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_delete, R.drawable.msg_delete, getString(R.string.Delete)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_cancel_loading, R.drawable.msg_cancel, getString(R.string.StopDownload)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(unigramCopyPhoto, R.drawable.msg_copy, unigramMediaTitle("MediaViewerMenuItemCopyPhoto")).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(unigramCopyFrame, R.drawable.msg_copy, unigramMediaTitle("MediaViewerMenuItemCopyFrame")).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(unigramForwardNoAuthor, R.drawable.msg_forward, unigramMediaTitle("MediaViewerMenuItemNoQuoteForward")).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(unigramSetProfilePhoto, R.drawable.msg_openprofile, unigramMediaTitle("MediaViewerMenuItemSetProfilePhoto")).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(unigramScanQr, R.drawable.msg_qrcode, unigramMediaTitle("MediaViewerMenuItemScanQRCode")).setColors(0xfffafafa, 0xfffafafa);
         menuItem.redrawPopup(0xf9222222);
         menuItem.hideSubItem(gallery_menu_translate);
         menuItem.hideSubItem(gallery_menu_hide_translation);
@@ -5934,6 +6011,15 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override
             public void onShowSubMenu() {
+                final File file = unigramCurrentMediaFile();
+                final boolean local = unigramCanCopyMedia() && file != null && file.isFile();
+                final boolean video = videoPlayer != null || (currentMessageObject != null && (currentMessageObject.isVideo() || currentMessageObject.isGif() || currentMessageObject.isRoundVideo()));
+                menuItem.setSubItemShown(unigramCopyPhoto, local && !video && UnigramChatSettings.bool("MediaViewerMenuItemCopyPhoto"));
+                menuItem.setSubItemShown(unigramCopyFrame, local && video && UnigramChatSettings.bool("MediaViewerMenuItemCopyFrame"));
+                menuItem.setSubItemShown(unigramSetProfilePhoto, local && !video && parentFragment != null && UnigramChatSettings.bool("MediaViewerMenuItemSetProfilePhoto"));
+                menuItem.setSubItemShown(unigramScanQr, local && UnigramChatSettings.bool("MediaViewerMenuItemScanQRCode"));
+                menuItem.setSubItemShown(unigramForwardNoAuthor, currentMessageObject != null && unigramCanCopyMedia() && UnigramChatSettings.bool("MediaViewerMenuItemNoQuoteForward"));
+                if (!UnigramChatSettings.bool("MediaViewerMenuItemForward")) { menuItem.hideSubItem(gallery_menu_send_forward); menuItem.hideSubItem(gallery_menu_send); }
                 if (videoPlayerControlVisible && isPlaying) {
                     AndroidUtilities.cancelRunOnUIThread(hideActionBarRunnable);
                 }
@@ -8398,6 +8484,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void showShareAlert(ArrayList<MessageObject> messages) {
+        showShareAlert(messages, false);
+    }
+
+    private void showShareAlert(ArrayList<MessageObject> messages, boolean hideAuthor) {
         final FrameLayout photoContainerView = containerView;
         requestAdjustToNothing();
         boolean openKeyboardOnShareAlertClose = false;
@@ -8445,6 +8535,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 requestAdjust();
             }
         };
+        alert.setHideForwardAuthor(hideAuthor);
         alert.setFocusable(false);
         alert.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         AndroidUtilities.runOnUIThread(() -> {
@@ -13862,7 +13953,17 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         setItemVisible(itemView, visible, animate, 1.0f);
     }
 
-    private void setItemVisible(View itemView, boolean visible, boolean animate, float maxAlpha) {
+    private void setItemVisible(View itemView, boolean requestedVisible, boolean animate, float maxAlpha) {
+        boolean itemVisible = requestedVisible;
+        if (itemView == editItem || itemView == sendItem) {
+            if (menuItem != null) {
+                menuItem.setSubItemShown(itemView == editItem ? gallery_menu_paint2 : gallery_menu_send_forward,
+                        requestedVisible && centerTitle);
+            }
+            if (centerTitle) itemVisible = false;
+        }
+        if (itemView == masksItem && centerTitle) itemVisible = false;
+        final boolean visible = itemVisible;
         Boolean visibleNow = actionBarItemsVisibility.get(itemView);
         if (visibleNow == null || visibleNow != visible) {
             actionBarItemsVisibility.put(itemView, visible);
@@ -18777,7 +18878,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private boolean unigramPausedOnPause;
+
     public void onResume() {
+        if (unigramPausedOnPause && videoPlayer != null && UnigramChatSettings.bool("AutoPauseVideo")) videoPlayer.play();
+        unigramPausedOnPause = false;
         redraw(0); //workaround for camera bug
         if (videoPlayer != null) {
             videoPlayer.seekTo(videoPlayer.getCurrentPosition() + 1);
@@ -18793,6 +18898,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     public void onConfigurationChanged(Configuration newConfig) {}
 
     public void onPause() {
+        unigramPausedOnPause = UnigramChatSettings.bool("AutoPauseVideo") && videoPlayer != null && videoPlayer.isPlaying()
+                && !AndroidUtilities.isInPictureInPictureMode(parentActivity);
+        if (unigramPausedOnPause) videoPlayer.pause();
         if (currentAnimation != null) {
             closePhoto(false, false);
             return;

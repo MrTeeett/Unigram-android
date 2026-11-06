@@ -1948,25 +1948,25 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             setupAvatarReceiver(liveLocation);
 
             try {
-                IMapsProvider.IMarkerOptions options = ApplicationLoader.getMapsProvider().onCreateMarkerOptions().position(latLng);
+                IMapsProvider.IMarkerOptions options = ApplicationLoader.getMapsProvider().onCreateMarkerOptions(mapView).position(latLng);
                 Bitmap bitmap = createUserBitmap(liveLocation);
                 if (bitmap != null) {
-                    options.icon(bitmap);
+                    options.icon(getParentActivity().getResources(), bitmap);
                     options.anchor(0.5f, 0.907f);
                     liveLocation.marker = map.addMarker(options);
 
                     if (!UserObject.isUserSelf(liveLocation.user)) {
-                        IMapsProvider.IMarkerOptions dirOptions = ApplicationLoader.getMapsProvider().onCreateMarkerOptions().position(latLng).flat(true);
+                        IMapsProvider.IMarkerOptions dirOptions = ApplicationLoader.getMapsProvider().onCreateMarkerOptions(mapView).position(latLng).flat(true);
                         dirOptions.anchor(0.5f, 0.5f);
                         liveLocation.directionMarker = map.addMarker(dirOptions);
 
                         if (message.media.heading != 0) {
                             liveLocation.directionMarker.setRotation(message.media.heading);
-                            liveLocation.directionMarker.setIcon(R.drawable.map_pin_cone2);
+                            liveLocation.directionMarker.setIcon(getParentActivity().getResources(), R.drawable.map_pin_cone2);
                             liveLocation.hasRotation = true;
                         } else {
                             liveLocation.directionMarker.setRotation(0);
-                            liveLocation.directionMarker.setIcon(R.drawable.map_pin_circle);
+                            liveLocation.directionMarker.setIcon(getParentActivity().getResources(), R.drawable.map_pin_circle);
                             liveLocation.hasRotation = false;
                         }
                     }
@@ -2008,16 +2008,16 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         setupAvatarReceiver(liveLocation);
 
         try {
-            IMapsProvider.IMarkerOptions options = ApplicationLoader.getMapsProvider().onCreateMarkerOptions().position(latLng);
+            IMapsProvider.IMarkerOptions options = ApplicationLoader.getMapsProvider().onCreateMarkerOptions(mapView).position(latLng);
             Bitmap bitmap = createUserBitmap(liveLocation);
             if (bitmap != null) {
-                options.icon(bitmap);
+                options.icon(getParentActivity().getResources(), bitmap);
                 options.anchor(0.5f, 0.907f);
                 liveLocation.marker = map.addMarker(options);
 
                 if (!UserObject.isUserSelf(liveLocation.user)) {
-                    IMapsProvider.IMarkerOptions dirOptions = ApplicationLoader.getMapsProvider().onCreateMarkerOptions().position(latLng).flat(true);
-                    dirOptions.icon(R.drawable.map_pin_circle);
+                    IMapsProvider.IMarkerOptions dirOptions = ApplicationLoader.getMapsProvider().onCreateMarkerOptions(mapView).position(latLng).flat(true);
+                    dirOptions.icon(getParentActivity().getResources(), R.drawable.map_pin_circle);
                     dirOptions.anchor(0.5f, 0.5f);
                     liveLocation.directionMarker = map.addMarker(dirOptions);
                 }
@@ -2052,7 +2052,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             } else {
                 IMapsProvider.LatLng latLng = new IMapsProvider.LatLng(userLocation.getLatitude(), userLocation.getLongitude());
                 try {
-                    map.addMarker(ApplicationLoader.getMapsProvider().onCreateMarkerOptions().position(latLng).icon(R.drawable.map_pin2));
+                    map.addMarker(ApplicationLoader.getMapsProvider().onCreateMarkerOptions(mapView).position(latLng).icon(getParentActivity().getResources(), R.drawable.map_pin2));
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -2394,6 +2394,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         for (int i = providers.size() - 1; i >= 0; i--) {
             l = lm.getLastKnownLocation(providers.get(i));
             if (l != null) {
+                if (org.unigram.android.settings.UnigramGeneralHooks.fixDriftingForGoogleMaps()) {
+                    org.unigram.android.settings.location.NekoLocation.transform(l);
+                }
                 break;
             }
         }
@@ -2754,13 +2757,13 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                             if (messageObject.messageOwner.media.heading != 0) {
                                 liveLocation.directionMarker.setRotation(messageObject.messageOwner.media.heading);
                                 if (!liveLocation.hasRotation) {
-                                    liveLocation.directionMarker.setIcon(R.drawable.map_pin_cone2);
+                                    liveLocation.directionMarker.setIcon(getParentActivity().getResources(), R.drawable.map_pin_cone2);
                                     liveLocation.hasRotation = true;
                                 }
                             } else {
                                 if (liveLocation.hasRotation) {
                                     liveLocation.directionMarker.setRotation(0);
-                                    liveLocation.directionMarker.setIcon(R.drawable.map_pin_circle);
+                                    liveLocation.directionMarker.setIcon(getParentActivity().getResources(), R.drawable.map_pin_circle);
                                     liveLocation.hasRotation = false;
                                 }
                             }

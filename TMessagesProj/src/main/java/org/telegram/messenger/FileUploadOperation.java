@@ -77,7 +77,7 @@ public class FileUploadOperation {
     private String fileKey;
     private long estimatedSize;
     private int uploadStartTime;
-    private RandomAccessFile stream;
+    private org.unigram.android.security.UnigramProfileFiles.Input stream;
     private boolean started;
     private int currentUploadRequetsCount;
     private SharedPreferences preferences;
@@ -301,7 +301,7 @@ public class FileUploadOperation {
 //                if (AndroidUtilities.isInternalUri(Uri.fromFile(cacheFile))) {
 //                    throw new FileLog.IgnoreSentException("trying to upload internal file");
 //                }
-                stream = new RandomAccessFile(cacheFile, "r");
+                stream = org.unigram.android.security.UnigramProfileFiles.input(cacheFile);
                 boolean isInternalFile = false;
                 try {
                     @SuppressLint("DiscouragedPrivateApi") Method getInt = FileDescriptor.class.getDeclaredMethod("getInt$");
@@ -318,7 +318,7 @@ public class FileUploadOperation {
                 if (estimatedSize != 0) {
                     totalFileSize = estimatedSize;
                 } else {
-                    totalFileSize = cacheFile.length();
+                    totalFileSize = stream.length();
                 }
                 if (!forceSmallFile && totalFileSize > 10 * 1024 * 1024) {
                     isBigFile = true;

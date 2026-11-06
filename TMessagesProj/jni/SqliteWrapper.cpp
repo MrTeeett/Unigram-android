@@ -1,6 +1,7 @@
 #include <cstring>
 #include <jni.h>
-#include "sqlite/sqlite3.h"
+#define UNIGRAM_SQLCIPHER_CALLS
+#include "unigram/profile/sqlcipher_api.h"
 #include "tgnet/NativeByteBuffer.h"
 #include "tgnet/BuffersStorage.h"
 
@@ -140,28 +141,7 @@ JNIEXPORT void Java_org_telegram_SQLite_SQLiteDatabase_commitTransaction(JNIEnv 
 }
 
 JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteDatabase_opendb(JNIEnv *env, jobject object, jstring fileName, jstring tempDir) {
-    char const *fileNameStr = env->GetStringUTFChars(fileName, 0);
-    char const *tempDirStr = env->GetStringUTFChars(tempDir, 0);
-
-    if (sqlite3_temp_directory != 0 && strcmp(sqlite3_temp_directory, tempDirStr)) {
-        sqlite3_free(sqlite3_temp_directory);
-    }
-    if (sqlite3_temp_directory == 0) {
-        sqlite3_temp_directory = sqlite3_mprintf("%s", tempDirStr);
-    }
-
-    sqlite3 *handle = 0;
-    int err = sqlite3_open(fileNameStr, &handle);
-    if (SQLITE_OK != err) {
-        throw_sqlite3_exception(env, handle, err);
-    }
-    if (fileNameStr != 0) {
-        env->ReleaseStringUTFChars(fileName, fileNameStr);
-    }
-    if (tempDirStr != 0) {
-        env->ReleaseStringUTFChars(tempDir, tempDirStr);
-    }
-    return (jlong) handle;
+    return unigram::profile::OpenDatabase(env, fileName, tempDir);
 }
 
 JNIEXPORT jint Java_org_telegram_SQLite_SQLiteCursor_columnCount(JNIEnv *env, jobject object, jlong statementHandle) {

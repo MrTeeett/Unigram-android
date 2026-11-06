@@ -1,5 +1,7 @@
 package org.telegram.messenger;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -369,6 +371,7 @@ public class ChatThemeController extends BaseController {
     }
 
     public TLRPC.WallPaper getDialogWallpaper(long dialogId) {
+        if (!UnigramChatSettings.bool("PremiumItemCustomWallpaper")) return null;
         if (dialogId >= 0) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(dialogId);
             if (userFull != null) {

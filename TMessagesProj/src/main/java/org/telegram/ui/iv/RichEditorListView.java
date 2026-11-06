@@ -386,6 +386,10 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (text == null) return;
         initialSelectionRows = new ArrayList<>();
         final int start = rows.size();
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR)) {
+            CharSequence formatted = org.unigram.android.settings.UnigramMessageFormatting.markdown(text);
+            if (formatted != null) text = formatted;
+        }
         flattenBlocks(rows, RichMessageConvert.blocksFromCharSequence(text), quoteAuthors);
         for (int i = start; i < rows.size(); i++) {
             initialSelectionRows.add(rows.get(i));
@@ -483,12 +487,15 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     public CharSequence toSimpleMessage() {
+        if (org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR)) {
+            return org.unigram.android.settings.UnigramMessageFormatting.toSimple(rows, quoteAuthors);
+        }
         return RichMessageConvert.rowsToSimpleMessage(rows);
     }
 
     public void convertToSimple() {
         if (history != null) history.record();
-        final CharSequence simple = RichMessageConvert.rowsToSimpleMessage(rows);
+        final CharSequence simple = toSimpleMessage();
         destroy();
         rows.clear();
         quoteAuthors.clear();
@@ -7201,6 +7208,15 @@ public class RichEditorListView extends UniversalRecyclerView {
         }
     }
 
+    private List<BlockRow> unigramMarkdownRows(CharSequence text) {
+        if (!org.unigram.android.settings.UnigramPremiumSettings.get(currentAccount).has(org.unigram.shared.contracts.UnigramLocalPremium.EDITOR)) return null;
+        CharSequence formatted = org.unigram.android.settings.UnigramMessageFormatting.markdown(text);
+        if (formatted == null) return null;
+        ArrayList<BlockRow> parsed = new ArrayList<>();
+        flattenBlocks(parsed, RichMessageConvert.blocksFromCharSequence(formatted), new HashMap<>());
+        return parsed;
+    }
+
     private void pasteAtHelperSelection() {
         ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null || !cm.hasPrimaryClip()) return;
@@ -7233,6 +7249,12 @@ public class RichEditorListView extends UniversalRecyclerView {
         int eCell = textSelectionHelper.getEndCell();
         int eOff = textSelectionHelper.getEndOffset();
 
+        BlockRow start = rowForCell(sCell), end = rowForCell(eCell);
+        if ((start == null || !(start.block instanceof TL_iv.pageBlockPreformatted))
+                && (end == null || !(end.block instanceof TL_iv.pageBlockPreformatted))) {
+            List<BlockRow> parsed = unigramMarkdownRows(pasted);
+            if (parsed != null && !parsed.isEmpty() && pasteBlocksAtSelection(parsed)) return;
+        }
         String[] lines = pasted.toString().split("\n", -1);
         applyEditRange(sCell, sOff, eCell, eOff, lines);
     }
@@ -7244,22 +7266,33 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     private boolean onCellPaste(BlockRow row, RichEditText et) {
-        if (row == null || et == null) return false;
+        if (row == null || et == null || row.block instanceof TL_iv.pageBlockPreformatted) return false;
         ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null || !cm.hasPrimaryClip()) return false;
         ClipData clip = cm.getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0 || clip.getDescription() == null
-            || !clip.getDescription().hasMimeType("text/html")) {
+        if (clip == null || clip.getItemCount() == 0) {
             return false;
         }
-        String html;
-        try { html = clip.getItemAt(0).getHtmlText(); } catch (Exception e) { return false; }
-        if (TextUtils.isEmpty(html)) return false;
-        List<BlockRow> blocks;
+        String html = null;
+        if (clip.getDescription() != null && clip.getDescription().hasMimeType("text/html")) {
+            try { html = clip.getItemAt(0).getHtmlText(); } catch (Exception ignored) { }
+        }
+        List<BlockRow> blocks = null;
         final HashMap<Long, TL_iv.RichText> authors = new HashMap<>();
-        try { blocks = resolvePastedMedia(RichHtml.parse(html, authors)); } catch (Exception e) { FileLog.e(e); return false; }
+        if (!TextUtils.isEmpty(html)) {
+            try { blocks = resolvePastedMedia(RichHtml.parse(html, authors)); } catch (Exception e) { FileLog.e(e); }
+        }
+        boolean unigramParsed = false;
+        if (blocks == null || blocks.isEmpty() || blocks.size() == 1 && isPlainParagraphRow(blocks.get(0))) {
+            List<BlockRow> parsed = unigramMarkdownRows(clip.getItemAt(0).coerceToText(getContext()));
+            if (parsed != null && !parsed.isEmpty()) {
+                blocks = parsed;
+                unigramParsed = true;
+                authors.clear();
+            }
+        }
         if (blocks == null || blocks.isEmpty()) return false;
-        if (blocks.size() == 1 && isPlainParagraphRow(blocks.get(0))) return false;
+        if (!unigramParsed && blocks.size() == 1 && isPlainParagraphRow(blocks.get(0))) return false;
         int idx = rows.indexOf(row);
         if (idx < 0) return false;
         int s = Math.max(0, Math.min(et.getSelectionStart(), et.getSelectionEnd()));

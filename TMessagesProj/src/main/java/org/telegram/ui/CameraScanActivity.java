@@ -153,6 +153,12 @@ public class CameraScanActivity extends BaseFragment {
     private BarcodeDetector visionQrReader = null;
 
     private boolean needGalleryButton;
+    private boolean importScanner;
+    private volatile boolean importPaused = true, importDestroyed;
+    private volatile int importGeneration;
+    private int importPendingGeneration = -1;
+    private boolean importImagePending;
+    private String importResult;
 
     private int currentType;
 
@@ -274,15 +280,126 @@ public class CameraScanActivity extends BaseFragment {
         }
     }
 
+    public CameraScanActivity(int type, boolean gallery) {
+        this(type);
+        needGalleryButton = gallery;
+        importScanner = true;
+    }
+
+    /** Release camera and capture work while an importing screen is hidden. */
+    public void pauseImportScanner() {
+        importPaused = true;
+        importGeneration++;
+        AndroidUtilities.cancelRunOnUIThread(importShot);
+        if (fragmentView != null) fragmentView.setKeepScreenOn(false);
+        CameraView previous = cameraView;
+        destroy(true, null);
+        if (previous != null && previous.getParent() instanceof ViewGroup) {
+            ((ViewGroup) previous.getParent()).removeView(previous);
+        }
+    }
+
+    public void resumeImportScanner() {
+        if (deliverImportResult()) return;
+        if (importDestroyed || importImagePending || recognized) return;
+        Activity activity = getParentActivity();
+        if (activity == null || !activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+                || (Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)) return;
+        importPaused = false;
+        if (cameraView == null) initCameraView();
+        else AndroidUtilities.runOnUIThread(importShot);
+    }
+
+    public boolean deliverImportResult() {
+        if (!importDestroyed && importResult != null) {
+            String text = importResult; importResult = null;
+            if (delegate != null) delegate.didFindQr(text);
+            finishFragment();
+            return true;
+        }
+        return false;
+    }
+
+    private final Runnable importShot = this::requestImportShot;
+    private void requestImportShot() {
+        AndroidUtilities.cancelRunOnUIThread(importShot);
+        if (importPaused || importDestroyed || importImagePending || recognized || cameraView == null) return;
+        final int generation = importGeneration;
+        if (importPendingGeneration == generation) return;
+        importPendingGeneration = generation;
+        Bitmap bitmap = null;
+        try {
+            View texture = cameraView.getTextureView();
+            int width = texture.getWidth(), height = texture.getHeight();
+            if (width > 0 && height > 0) {
+                float scale = Math.min(1f, 1280f / Math.max(width, height));
+                bitmap = cameraView.getTextureView().getBitmap(Math.max(1, (int) (width * scale)), Math.max(1, (int) (height * scale)));
+            }
+        } catch (RuntimeException ignored) {}
+        final Bitmap frame = bitmap;
+        Utilities.globalQueue.postRunnable(() -> {
+            QrResult result = null;
+            try {
+                if (!importPaused && !importDestroyed && generation == importGeneration && frame != null) {
+                    result = tryReadQr(null, null, 0, 0, 0, frame);
+                }
+            } finally { if (frame != null && !frame.isRecycled()) frame.recycle(); }
+            final QrResult found = result;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (importPendingGeneration == generation) importPendingGeneration = -1;
+                if (importPaused || importDestroyed || generation != importGeneration || importImagePending || recognized) return;
+                if (found == null) AndroidUtilities.runOnUIThread(importShot, 500);
+                else {
+                    recognized = true;
+                    if (delegate != null) delegate.didFindQr(found.text);
+                    finishFragment();
+                }
+            });
+        });
+    }
+
+    private void readImportImage(String path, Uri uri) {
+        if (importImagePending || importDestroyed || recognized) return;
+        importImagePending = true;
+        pauseImportScanner();
+        Utilities.globalQueue.postRunnable(() -> {
+            Bitmap bitmap = null;
+            QrResult result = null;
+            try {
+                if (!importDestroyed) bitmap = ImageLoader.loadBitmap(path, uri, 2048, 2048, true);
+                if (!importDestroyed && bitmap != null) result = tryReadQr(null, null, 0, 0, 0, bitmap);
+            } catch (RuntimeException ignored) {
+            } finally { if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle(); }
+            final QrResult found = result;
+            AndroidUtilities.runOnUIThread(() -> {
+                importImagePending = false;
+                if (importDestroyed) return;
+                if (found != null) {
+                    recognized = true;
+                    if (ApplicationLoader.mainInterfacePaused) { importResult = found.text; return; }
+                    if (delegate != null) delegate.didFindQr(found.text);
+                    if (isPaused()) removeSelfFromStack(); else finishFragment();
+                } else {
+                    recognizedMrzView.setText(LocaleController.getString(R.string.AuthAnotherClientNotFound));
+                    recognizedMrzView.setAlpha(1f);
+                    if (!isPaused()) resumeImportScanner();
+                }
+            });
+        });
+    }
+
     @Override
     public void onFragmentDestroy() {
+        importDestroyed = true;
+        if (importScanner) pauseImportScanner();
         super.onFragmentDestroy();
         destroy(false, null);
         if (portraitRequest != null) {
             portraitRequest.release();
             portraitRequest = null;
         }
-        if (visionQrReader != null) {
+        if (importScanner) Utilities.globalQueue.postRunnable(() -> { if (visionQrReader != null) visionQrReader.release(); });
+        else if (visionQrReader != null) {
             visionQrReader.release();
         }
     }
@@ -628,7 +745,7 @@ public class CameraScanActivity extends BaseFragment {
             recognizedMrzView.setTypeface(Typeface.MONOSPACE);
         } else {
             if (needGalleryButton) {
-                //titleTextView.setText(LocaleController.getString(R.string.WalletScanCode));
+                if (importScanner) titleTextView.setText(LocaleController.getString(R.string.AuthAnotherClientScan));
             } else {
                 if (currentType == TYPE_QR || currentType == TYPE_QR_WEB_BOT) {
                     titleTextView.setText(LocaleController.getString(R.string.AuthAnotherClientScan));
@@ -711,6 +828,7 @@ public class CameraScanActivity extends BaseFragment {
                                 if (!photos.isEmpty()) {
                                     SendMessagesHelper.SendingMediaInfo info = photos.get(0);
                                     if (info.path != null) {
+                                        if (importScanner) { readImportImage(info.path, null); return; }
                                         Point screenSize = AndroidUtilities.getRealScreenSize();
                                         Bitmap bitmap = ImageLoader.loadBitmap(info.path, null, screenSize.x, screenSize.y, true);
                                         QrResult res = tryReadQr(null, null, 0, 0, 0, bitmap);
@@ -786,7 +904,10 @@ public class CameraScanActivity extends BaseFragment {
         if (orientation != null && portraitRequest == null) {
             portraitRequest = orientation.requestPortrait();
         }
-        fragmentView.setKeepScreenOn(true);
+        fragmentView.setKeepScreenOn(!importScanner);
+        if (delegate != null && delegate.getSubtitleText() != null) {
+            descriptionText.setText(delegate.getSubtitleText());
+        }
 
         return fragmentView;
     }
@@ -838,15 +959,18 @@ public class CameraScanActivity extends BaseFragment {
     }
 
     private void initCameraView() {
-        if (fragmentView == null || !CameraView.isCameraAllowed()) {
+        if (fragmentView == null || (importScanner && (importPaused || importDestroyed || importImagePending || cameraView != null)) || !CameraView.isCameraAllowed()) {
             return;
         }
         CameraController.getInstance().initCamera(null);
         cameraView = new CameraView(fragmentView.getContext(), false);
         cameraView.setUseMaxPreview(true);
         cameraView.setOptimizeForBarcode(true);
+        final CameraView initialized = cameraView;
         cameraView.setDelegate(() -> {
-            startRecognizing();
+            if (importScanner && (importPaused || importDestroyed || cameraView != initialized)) return;
+            if (importScanner) fragmentView.setKeepScreenOn(true);
+            if (importScanner) AndroidUtilities.runOnUIThread(importShot); else startRecognizing();
             if (isQr()) {
                 if (qrAppearing != null) {
                     qrAppearing.cancel();
@@ -1003,6 +1127,7 @@ public class CameraScanActivity extends BaseFragment {
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (resultCode == Activity.RESULT_OK && requestCode == 11 && data != null && data.getData() != null) {
+            if (importScanner) { readImportImage(null, data.getData()); return; }
             try {
                 Point screenSize = AndroidUtilities.getRealScreenSize();
                 Bitmap bitmap = ImageLoader.loadBitmap(null, data.getData(), screenSize.x, screenSize.y, true);
@@ -1056,6 +1181,7 @@ public class CameraScanActivity extends BaseFragment {
     }
 
     private void onNoQrFound() {
+        if (importScanner) return;
         AndroidUtilities.runOnUIThread(() -> {
             if (recognizedMrzView.getTag() != null) {
                 recognizedMrzView.setTag(null);
@@ -1234,6 +1360,7 @@ public class CameraScanActivity extends BaseFragment {
     }
 
     private static PointF[] toPointF(Point[] points, int w, int h) {
+        if (points == null) return null;
         PointF[] out = new PointF[points.length];
         for (int i = 0; i < points.length; ++i) {
             out[i] = new PointF(
@@ -1391,14 +1518,9 @@ public class CameraScanActivity extends BaseFragment {
                 onNoQrFound();
                 return null;
             }
-            if (needGalleryButton) {
-                Uri uri = Uri.parse(text);
-                String path = uri.getPath().replace("/", "");
-            } else {
-                if (currentType == TYPE_QR_LOGIN && !text.startsWith("tg://login?token=")) {
-                    onNoQrFound();
-                    return null;
-                }
+            if (currentType == TYPE_QR_LOGIN && !text.startsWith("tg://login?token=")) {
+                onNoQrFound();
+                return null;
             }
             QrResult qrResult = new QrResult();
             if (bounds != null) {

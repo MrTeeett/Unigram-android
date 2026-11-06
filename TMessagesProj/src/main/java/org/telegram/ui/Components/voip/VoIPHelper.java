@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.voip;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
 import android.Manifest;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -75,6 +77,18 @@ public class VoIPHelper {
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+        if (activity != null && UnigramChatSettings.bool("AskBeforeCalling")) {
+            new AlertDialog.Builder(activity)
+                    .setTitle(LocaleController.getString(R.string.Call))
+                    .setMessage(org.telegram.messenger.ContactsController.formatName(user.first_name, user.last_name))
+                    .setPositiveButton(LocaleController.getString(R.string.Call), (d, which) -> startConfirmedCall(user, videoCall, canVideoCall, activity, userFull, accountInstance))
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null).show();
+        } else {
+            startConfirmedCall(user, videoCall, canVideoCall, activity, userFull, accountInstance);
+        }
+    }
+
+    private static void startConfirmedCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;

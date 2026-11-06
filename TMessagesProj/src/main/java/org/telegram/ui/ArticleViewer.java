@@ -8,6 +8,10 @@
 
 package org.telegram.ui;
 
+import org.unigram.android.settings.UnigramChatSettings;
+
+import org.unigram.android.translation.UnigramArticleTranslation;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -1458,7 +1462,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 checkingForLongPress = false;
                 if (pressedLink != null) {
                     try {
-                        windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                        if (!UnigramChatSettings.bool("DisableVibration")) windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     } catch (Exception ignored) {}
                     showCopyPopup(pressedLink.getSpan().getUrl());
                     pressedLink = null;
@@ -1474,12 +1478,12 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                     }
                     if (textSelectionHelper.isInSelectionMode()) {
                         try {
-                            windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!UnigramChatSettings.bool("DisableVibration")) windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
                     }
                 } else if (pressedLinkOwnerLayout != null && pressedLinkOwnerView != null) {
                     try {
-                        windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                        if (!UnigramChatSettings.bool("DisableVibration")) windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     } catch (Exception ignored) {}
 
                     int[] location = new int[2];
@@ -1996,6 +2000,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             pages[index].setType(PageLayout.TYPE_ARTICLE);
             adapter.isRtl = webPage.cached_page.rtl;
             adapter.currentPage = webPage;
+            actionBar.unigramTranslated = org.unigram.android.translation.UnigramArticleTranslation.isEnabled(webPage);
 
             int numBlocks = 0;
             int count = webPage.cached_page.blocks.size();
@@ -2943,7 +2948,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             }
             return spannableStringBuilder;
         } else if (richText instanceof TL_iv.textPlain) {
-            return ((TL_iv.textPlain) richText).text;
+            return UnigramArticleTranslation.textFor(page, ((TL_iv.textPlain) richText).text);
         } else if (richText instanceof TL_iv.textAnchor) {
             TL_iv.textAnchor textAnchor = (TL_iv.textAnchor) richText;
             SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(getText(parent, page, parentView, parentRichText, textAnchor.text, parentBlock, maxWidth));
@@ -3467,7 +3472,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
         CharSequence text;
         if (plainText != null) {
-            text = plainText;
+            text = UnigramArticleTranslation.textFor(parentAdapter == null ? null : parentAdapter.currentPage, plainText.toString());
         } else {
             text = getText(parent, parentAdapter, parentView, richText, richText, parentBlock, width);
         }
@@ -4937,6 +4942,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                     builder.setCustomView(settingsContainer);
                     showDialog(linkSheet = builder.create());
                 }
+            } else if (id == WebActionBar.unigram_translate_item) {
+                UnigramArticleTranslation.toggle(this, parentActivity, currentAccount,
+                    pages[0].adapter.currentPage, new ArrayList<>(pages[0].adapter.textBlocks));
             } else if (id == WebActionBar.reload_item) {
                 if (pages[0].isWeb() && pages[0].getWebView() != null) {
                     pages[0].getWebView().reload();
@@ -5985,6 +5993,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             return;
         }
         if (sheet != null) {
+            if (pages != null && pages[0] != null) {
+                UnigramArticleTranslation.cancel(pages[0].adapter.currentPage);
+            }
             sheet.dismiss(false);
             return;
         }
@@ -6012,6 +6023,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         if (actionBar.isAddressing()) {
             actionBar.showAddress(false, true);
             return;
+        }
+        if (pages != null && pages[0] != null) {
+            UnigramArticleTranslation.cancel(pages[0].adapter.currentPage);
         }
         if (openUrlReqId != 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(openUrlReqId, true);
@@ -7608,6 +7622,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         };
 
         private void cleanup() {
+            UnigramArticleTranslation.cancel(currentPage);
             currentPage = null;
             blocks.clear();
             photoBlocks.clear();
@@ -13182,7 +13197,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 String currentUrl = AndroidUtilities.formapMapUrl(currentAccount, currentBlock.geo.lat, currentBlock.geo._long, (int) (photoWidth / AndroidUtilities.density), (int) (height / AndroidUtilities.density), true, 15, -1);
                 WebFile currentWebFile = WebFile.createWithGeoPoint(currentBlock.geo, (int) (photoWidth / AndroidUtilities.density), (int) (height / AndroidUtilities.density), 15, Math.min(2, (int) Math.ceil(AndroidUtilities.density)));
 
-                currentMapProvider = MessagesController.getInstance(currentAccount).mapProvider;
+                currentMapProvider = org.unigram.android.settings.UnigramGeneralHooks.mapPreviewProvider();
                 if (currentMapProvider == 2) {
                     if (currentWebFile != null) {
                         imageView.setImage(ImageLocation.getForWebFile(currentWebFile), null, null, null, adapter != null ? adapter.currentPage : null, 0);
@@ -16744,4 +16759,11 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         destroyArticleViewer();
     }
 
+
+    public void updateUnigramArticleTranslation(TLRPC.WebPage page, boolean translated) {
+        if (pages != null && pages[0].adapter.currentPage == page) {
+            actionBar.unigramTranslated = translated;
+            updatePaintSize();
+        }
+    }
 }

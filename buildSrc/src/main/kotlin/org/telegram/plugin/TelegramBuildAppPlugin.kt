@@ -26,19 +26,19 @@ class TelegramBuildAppPlugin : Plugin<Project> {
             ) {
                 stringsXml.from(
                     telegramModule.fileTree("src/main/res/values") {
-                        include("strings.xml")
+                        include("strings.xml", "unigram_translation.xml", "unigram_transcription.xml", "unigram_settings.xml")
                     },
                     project.fileTree("src/main/res/values") {
-                        include("strings.xml")
+                        include("strings.xml", "unigram_translation.xml", "unigram_transcription.xml", "unigram_settings.xml")
                     }
                 )
 
                 localizationFiles.from(
                     telegramModule.fileTree("src/main/res") {
-                        include("values-*/strings.xml")
+                        include("values-*/strings.xml", "values-*/unigram_translation.xml", "values-*/unigram_transcription.xml", "values-*/unigram_settings.xml")
                     },
                     project.fileTree("src/main/res") {
-                        include("values-*/strings.xml")
+                        include("values-*/strings.xml", "values-*/unigram_translation.xml", "values-*/unigram_transcription.xml", "values-*/unigram_settings.xml")
                     }
                 )
 

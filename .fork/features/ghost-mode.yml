@@ -1,0 +1,52 @@
+schema_version: 1
+id: ghost-mode
+title: Account ghost mode with pinned options and synchronized chat exceptions
+platforms:
+  - android
+owners:
+  - android-settings
+owned_paths:
+  - .fork/features/ghost-mode.yml
+  - .fork/docs/ghost-mode.md
+  - .fork/tests/check_ghost_java.py
+  - .fork/tests/java/org/unigram/android/settings/GhostRequestsConformance.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGhostSettings.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGhostSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGhostRequests.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGhostUi.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGhostBadge.java
+  - TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramGhostMode.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+  - TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatMenu.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransfer.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsTransferActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramServerSync.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramBotSync.java
+hooks:
+  - unigram-general-tgnet-connectionsmanager
+  - unigram-messenger-messagescontroller
+  - unigram-general-ui-dialogsactivity
+  - unigram-general-ui-stories-dialogstoriescell
+external_endpoints: []
+dependencies:
+  - unigram-settings
+  - settings-sync
+upstream_touch_budget:
+  max_files: 4
+  max_hunks: 121
+  max_added_lines: 448
+acceptance_tests:
+  - id: ghost-mode-requests
+    kind: host-jvm
+    command: python3 -B .fork/tests/check_ghost_java.py
+  - id: ghost-mode-sync
+    kind: native
+    requirement: Run nx-shared/tools/check_ghost_native.py with verified memory.max <= 4294967296, swap 0 and one compiler job.
+  - id: ghost-mode-runtime
+    kind: manual
+    requirement: Follow .fork/docs/ghost-mode.md on updated Android and Desktop clients with one Telegram account and automatic encrypted sync.

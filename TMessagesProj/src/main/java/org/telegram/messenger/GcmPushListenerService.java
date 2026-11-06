@@ -19,6 +19,8 @@ public class GcmPushListenerService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
+        int service = org.unigram.android.settings.UnigramGeneralSettings.integer("PushServiceType");
+        if (service != 1 && service != 3) return;
         String from = message.getFrom();
         Map<String, String> data = message.getData();
         long time = message.getSentTime();

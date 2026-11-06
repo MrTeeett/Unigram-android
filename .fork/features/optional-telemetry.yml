@@ -1,0 +1,79 @@
+schema_version: 1
+id: optional-telemetry
+title: Privacy-first Android optional telemetry policy
+catalog_ids:
+  - F-PRIV-001
+platforms:
+  - android
+owners:
+  - android-privacy
+namespace:
+  value: org.nx
+  status: temporary
+  decision: D-001
+owned_paths:
+  - .fork/features/optional-telemetry.yml
+  - .fork/tests/test_optional_telemetry.py
+  - TMessagesProj/src/main/java/org/unigram/android/privacy/UnigramPrivacyPolicy.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+  - TMessagesProj_AppHockeyApp/src/main/AndroidManifest.xml
+  - TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPDebugToSend.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Components/chat/ChatActivityMessageMetricsView.java
+  - TMessagesProj/src/main/java/org/telegram/ui/PremiumPreviewFragment.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
+hooks:
+  - optional-telemetry-crash-gateway
+  - optional-telemetry-crashlytics-auto-init
+  - optional-telemetry-call-debug
+  - optional-telemetry-read-metrics
+  - optional-telemetry-premium-app-log
+  - optional-telemetry-push-app-log
+  - optional-telemetry-dual-camera-app-log
+blocked_operations:
+  - appcenter.start
+  - appcenter.trackError
+  - firebase.recordException
+  - firebase.setCrashlyticsCollectionEnabled
+  - help.saveAppLog
+  - messages.reportReadMetrics
+  - phone.saveCallDebug
+  - phone.saveCallLog
+protected_required_protocol:
+  - TelegramBootstrap
+  - TelegramMtproto
+  - messages.getSponsoredMessages
+  - messages.viewSponsoredMessage
+external_endpoints: []
+dependencies:
+  - repository: nx-shared
+    commit: de1bc1313ac189d35da8285d1a19629402d96856
+  - feature: unigram-foundation
+  - feature: network-policy
+upstream_touch_budget:
+  max_files: 7
+  max_hunks: 97
+  max_added_lines: 444
+acceptance_tests:
+  - id: optional-telemetry-static-regression
+    kind: static
+    command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .fork/tests -v
+  - id: network-policy-static-regression
+    kind: static
+    requirement: Every optional telemetry category passes both its telemetry decision and its declared NetworkPurpose transport decision.
+  - id: crash-upload-runtime-deny
+    kind: instrumentation-network
+    requirement: HockeyApp launch and a recorded exception produce no AppCenter or Firebase upload while local FileLog capture remains available.
+  - id: call-debug-runtime-deny
+    kind: instrumentation-network
+    requirement: A server-requested call debug capture remains local and sends neither phone.saveCallDebug nor phone.saveCallLog.
+  - id: read-metrics-runtime-deny
+    kind: instrumentation-network
+    requirement: Viewing measured messages creates and sends no messages.reportReadMetrics request.
+  - id: app-log-runtime-deny
+    kind: instrumentation-network
+    requirement: Premium, push timing, storage and dual-camera flows send no help.saveAppLog request.
+  - id: telegram-core-runtime-smoke
+    kind: instrumentation
+    requirement: Login, message sync, send/receive, push registration and sponsored-message protocol behavior remain functional.
