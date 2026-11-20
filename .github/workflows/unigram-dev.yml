@@ -12,12 +12,16 @@ jobs:
   release-apks:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: recursive
+      - name: Free up space for the Android native build
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          preinstalled-runtimes: true
       - name: Check release configuration
         env:
           TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
@@ -36,16 +40,20 @@ jobs:
           cache: gradle
       - name: Install Android build tools
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/unigram-android-sdk
         with:
           cmdline-tools-version: '15859902'
           log-accepted-android-sdk-licenses: false
-          packages: platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
       - name: Build Release APKs
         env:
           TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
           TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
           CMAKE_BUILD_PARALLEL_LEVEL: '2'
         run: |
+          df -h "$GITHUB_WORKSPACE" "$ANDROID_HOME"
+          trap 'df -h "$GITHUB_WORKSPACE" "$ANDROID_HOME"' EXIT
           ./gradlew --no-daemon --max-workers=2 \
             '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8' \
             -Pkotlin.compiler.execution.strategy=in-process \
