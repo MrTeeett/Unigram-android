@@ -1,0 +1,88 @@
+name: Unigram Android dev
+
+on:
+  push:
+    branches: [main, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-apks:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Check release configuration
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          HAS_RELEASE_KEYSTORE: ${{ secrets.UNIGRAM_ANDROID_KEYSTORE_B64 != '' }}
+        run: |
+          [[ "$TELEGRAM_APP_ID" =~ ^[1-9][0-9]{0,9}$ && "$TELEGRAM_APP_HASH" =~ ^[a-fA-F0-9]{32}$ ]]
+          if [[ "$GITHUB_REF_NAME" == main && "$HAS_RELEASE_KEYSTORE" != true ]]; then
+            echo "::error::Configure Android release signing before publishing dev."
+            exit 1
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Build Release APKs
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          ./gradlew --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            -PunigramReleaseSplits=true :TMessagesProj_App:assembleAfatRelease
+      - name: Sign and verify APKs
+        env:
+          UNIGRAM_ANDROID_KEYSTORE_B64: ${{ secrets.UNIGRAM_ANDROID_KEYSTORE_B64 }}
+          UNIGRAM_ANDROID_STORE_PASSWORD: ${{ secrets.UNIGRAM_ANDROID_STORE_PASSWORD }}
+          UNIGRAM_ANDROID_KEY_ALIAS: ${{ secrets.UNIGRAM_ANDROID_KEY_ALIAS }}
+          UNIGRAM_ANDROID_KEY_PASSWORD: ${{ secrets.UNIGRAM_ANDROID_KEY_PASSWORD }}
+        run: bash .github/scripts/android-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-release
+          path: release-packages/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: release-apks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: unigram-android-release-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-release
+          path: packages
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          bash .github/scripts/publish-dev.sh \
+            packages/Unigram.apk packages/Unigram-arm64-v8a.apk packages/Unigram-armeabi-v7a.apk \
+            packages/Unigram-x86_64.apk packages/Unigram-x86.apk

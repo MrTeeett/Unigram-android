@@ -21,6 +21,9 @@ dependencies {
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
+def releaseAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']
+def splitRelease = providers.gradleProperty('unigramReleaseSplits').map { it.toBoolean() }.getOrElse(false)
+
 android {
     compileSdkVersion 36
     buildToolsVersion '36.0.0'
@@ -119,10 +122,21 @@ android {
 
     flavorDimensions "minApi"
 
+    if (splitRelease) {
+        splits {
+            abi {
+                enable = true
+                reset()
+                include(*releaseAbis)
+                universalApk = true
+            }
+        }
+    }
+
     productFlavors {
         bundleAfat {
-            ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            if (!splitRelease) {
+                ndk.abiFilters.addAll(releaseAbis)
             }
             ext {
                 abiVersionCode = 1
@@ -130,8 +144,8 @@ android {
             buildConfigField "boolean", "BUNDLE", "true"
         }
         afat {
-            ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            if (!splitRelease) {
+                ndk.abiFilters.addAll(releaseAbis)
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'

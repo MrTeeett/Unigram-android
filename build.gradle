@@ -30,7 +30,10 @@ subprojects {
         if (project.name.startsWith('TMessagesProj_App')) {
             android.applicationVariants.all { variant ->
                 variant.resValue 'string', 'unigram_account_type', variant.applicationId
-                variant.outputs.all { output -> output.outputFileName = 'Unigram.apk' }
+                variant.outputs.all { output ->
+                    def abi = output.getFilter(com.android.build.OutputFile.ABI)
+                    output.outputFileName = abi ? "Unigram-${abi}.apk" : 'Unigram.apk'
+                }
             }
         }
         android {
