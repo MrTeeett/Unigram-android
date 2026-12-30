@@ -11908,6 +11908,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 || org.unigram.android.transcription.UnigramLocalTranscription.available(currentMessageObject)) && // [DICTATION] a secret chat: on the device only
             (
                 org.unigram.android.transcription.UnigramLocalTranscription.available(currentMessageObject)
+                || (org.unigram.android.transcription.UnigramLocalTranscription.tinyAsrSelected()
+                    && org.unigram.android.transcription.UnigramLocalTranscription.eligible(currentMessageObject))
                 || currentMessageObject.hasSavedTranscription() // the text came with the message: nothing to transcribe
                 ||
                 UserConfig.getInstance(currentAccount).isPremium()

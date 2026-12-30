@@ -74,8 +74,21 @@ public final class UnigramLocalTranscription {
         return UnigramChatSettings.integer("TranscribeProvider") == 5;
     }
 
+    public static boolean tinyAsrSelected() {
+        return UnigramChatSettings.integer("TranscribeProvider") == 6;
+    }
+
+    public static boolean offlineSelected() {
+        int provider = UnigramChatSettings.integer("TranscribeProvider");
+        return provider == 5 || provider == 6;
+    }
+
     public static boolean available(MessageObject message) {
-        return selected() && message != null && message.messageOwner != null && message.isSent()
+        return selected() && eligible(message);
+    }
+
+    public static boolean eligible(MessageObject message) {
+        return message != null && message.messageOwner != null && message.isSent() && !message.scheduled
                 && (message.isVoice() || message.isRoundVideo()) && !message.isQuickReply()
                 && !message.isRepostPreview && !message.isSecretMedia()
                 && (message.messageOwner.media == null || message.messageOwner.media.ttl_seconds == 0);

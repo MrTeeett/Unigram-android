@@ -372,20 +372,22 @@ public class SpeechSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(null));
         items.add(UItem.asCheck(ID_LIVE_TEXT, LocaleController.getString(R.string.SpeechToTextLiveText)).setChecked(org.telegram.ui.VoiceLive.VoiceLive.isEnabled()));
         items.add(UItem.asShadow(LocaleController.getString(R.string.SpeechToTextLiveTextInfo)));
-        final boolean local = DictationAsr.isLocalTranscription(currentAccount);
-        adapter.whiteSectionStart();
-        items.add(UItem.asHeader(ID_TRANSCRIPTION_HEADER, LocaleController.getString(R.string.SpeechToTextTranscriptionHeader)));
-        items.add(UItem.asRadio(ID_TRANSCRIBE_DEVICE, LocaleController.getString(R.string.SpeechToTextTranscriptionOnDevice)).setChecked(local));
-        final android.text.SpannableStringBuilder cloud = new android.text.SpannableStringBuilder(LocaleController.getString(R.string.SpeechToTextTranscriptionCloud)).append("  *");
-        final android.graphics.drawable.Drawable star = org.telegram.ui.Components.Premium.PremiumGradient.getInstance().premiumStarMenuDrawable;
-        if (star != null) {
-            final android.graphics.drawable.Drawable s = new org.telegram.ui.Components.AnimatedEmojiDrawable.WrapSizeDrawable(star, dp(18), dp(18));
-            s.setBounds(0, 0, dp(18), dp(18));
-            cloud.setSpan(new android.text.style.ImageSpan(s, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), cloud.length() - 1, cloud.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!org.unigram.android.transcription.UnigramLocalTranscription.offlineSelected()) {
+            final boolean local = DictationAsr.isLocalTranscription(currentAccount);
+            adapter.whiteSectionStart();
+            items.add(UItem.asHeader(ID_TRANSCRIPTION_HEADER, LocaleController.getString(R.string.SpeechToTextTranscriptionHeader)));
+            items.add(UItem.asRadio(ID_TRANSCRIBE_DEVICE, LocaleController.getString(R.string.SpeechToTextTranscriptionOnDevice)).setChecked(local));
+            final android.text.SpannableStringBuilder cloud = new android.text.SpannableStringBuilder(LocaleController.getString(R.string.SpeechToTextTranscriptionCloud)).append("  *");
+            final android.graphics.drawable.Drawable star = org.telegram.ui.Components.Premium.PremiumGradient.getInstance().premiumStarMenuDrawable;
+            if (star != null) {
+                final android.graphics.drawable.Drawable s = new org.telegram.ui.Components.AnimatedEmojiDrawable.WrapSizeDrawable(star, dp(18), dp(18));
+                s.setBounds(0, 0, dp(18), dp(18));
+                cloud.setSpan(new android.text.style.ImageSpan(s, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), cloud.length() - 1, cloud.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            items.add(UItem.asRadio(ID_TRANSCRIBE_CLOUD, cloud).setChecked(!local));
+            adapter.whiteSectionEnd();
+            items.add(UItem.asShadow(LocaleController.getString(R.string.SpeechToTextTranscriptionInfo)));
         }
-        items.add(UItem.asRadio(ID_TRANSCRIBE_CLOUD, cloud).setChecked(!local));
-        adapter.whiteSectionEnd();
-        items.add(UItem.asShadow(LocaleController.getString(R.string.SpeechToTextTranscriptionInfo)));
         adapter.whiteSectionStart();
         items.add(UItem.asHeader(ID_LANGUAGES_HEADER, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.SpeechToTextLanguages)));
         if (autoRow != null) items.add(UItem.asCustom(ID_AUTO, autoRow));

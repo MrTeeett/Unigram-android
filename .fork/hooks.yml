@@ -4208,6 +4208,30 @@ hooks:
       max_added_lines: 1
     acceptance:
       - general-settings-static-regression
+  - id: local-transcription-dictation-asr
+    path: TMessagesProj/src/main/java/org/telegram/ui/Dictation/DictationAsr.java
+    features:
+      - local-transcription
+    owner: android-transcription
+    purpose: Cancel in-flight local decoding and keep explicit TinyASR transcripts on the device.
+    anchor: AtomicBoolean
+    budget:
+      max_hunks: 42
+      max_added_lines: 68
+    acceptance:
+      - local-transcription-static
+  - id: local-transcription-speech-settings
+    path: TMessagesProj/src/main/java/org/telegram/ui/Dictation/SpeechSettingsActivity.java
+    features:
+      - local-transcription
+    owner: android-transcription
+    purpose: Open the language manager for the selected local engine.
+    anchor: offlineSelected
+    budget:
+      max_hunks: 2
+      max_added_lines: 15
+    acceptance:
+      - local-transcription-static
   - id: device-profile-news-translator
     path: TMessagesProj/src/main/java/org/telegram/ui/NewsTranslator.java
     features:
@@ -4220,6 +4244,18 @@ hooks:
       max_added_lines: 9
     acceptance:
       - device-profile-private-paths
+  - id: local-transcription-voice-live
+    path: TMessagesProj/src/main/java/org/telegram/ui/VoiceLive/VoiceLive.java
+    features:
+      - local-transcription
+    owner: android-transcription
+    purpose: Keep live voice text sharing opt-in for local providers.
+    anchor: offlineSelected
+    budget:
+      max_hunks: 3
+      max_added_lines: 5
+    acceptance:
+      - local-transcription-static
   - id: device-profile-wallpaper-files
     path: TMessagesProj/src/main/java/org/telegram/utils/wallpaper/WallpaperFiles.java
     features:
@@ -4352,3 +4388,15 @@ hooks:
       max_added_lines: 5
     acceptance:
       - general-settings-static-regression
+  - id: local-transcription-opus-read
+    path: TMessagesProj/jni/tinyasr_jni.c
+    features:
+      - local-transcription
+    owner: android-transcription
+    purpose: Propagate corrupt Opus input instead of accepting a truncated transcript.
+    anchor: if (r < 0)
+    budget:
+      max_hunks: 1
+      max_added_lines: 5
+    acceptance:
+      - local-transcription-static

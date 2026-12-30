@@ -324,7 +324,11 @@ JNIEXPORT jint Java_org_telegram_ui_Dictation_DictationAsr_nativeDecodeRead(JNIE
         if (s->raw_pos >= s->raw_len) {
             if (s->eof) break;
             const int r = op_read_float_stereo(s->of, s->raw, 5760 * 2);
-            if (r <= 0) {
+            if (r < 0) {
+                free(out);
+                return -1;
+            }
+            if (r == 0) {
                 s->eof = 1;
                 break;
             }

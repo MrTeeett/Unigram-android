@@ -15501,6 +15501,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         private static boolean isSearchResultAvailable(int currentAccount, int guid) {
             if (guid >= 1000 && guid <= 1009) {
+                if (guid >= 1007 && org.unigram.android.transcription.UnigramLocalTranscription.offlineSelected()) return false;
                 if (!DictationAsr.isLocalTranscriptionAvailable(currentAccount)) {
                     return false;
                 }

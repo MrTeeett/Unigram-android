@@ -1,5 +1,7 @@
 package org.unigram.android.settings;
 
+import org.unigram.android.transcription.UnigramLocalTranscription;
+
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
@@ -55,7 +57,8 @@ public class UnigramChatSettingsActivity extends UnigramSettingsFragment {
                 String key = row.optString("key");
                 if (key.equals("LocalTranscriptionDevice")) continue;
                 String parent = row.optString("parent");
-                if (!isSearchIndexing() && !parent.isEmpty()) {
+                boolean tinyAsrModel = key.equals("LocalTranscriptionModel") && UnigramLocalTranscription.tinyAsrSelected();
+                if (!isSearchIndexing() && !parent.isEmpty() && !tinyAsrModel) {
                     Object expected = row.opt("visibleWhen");
                     if (expected instanceof Boolean ? UnigramChatSettings.bool(parent) != (Boolean) expected
                             : UnigramChatSettings.integer(parent) != row.optInt("visibleWhen")) continue;
@@ -85,7 +88,7 @@ public class UnigramChatSettingsActivity extends UnigramSettingsFragment {
                             UnigramChatSettings.bool(key), true, true));
                 } else {
                     String value = row.optString("type").equals("choice")
-                            ? choiceLabel(row) : key.equals("LocalTranscriptionModel")
+                            ? choiceLabel(row) : tinyAsrModel ? "Telegram TinyASR" : key.equals("LocalTranscriptionModel")
                             ? org.unigram.android.transcription.WhisperModelManager.getInstance().getModelName(
                                     org.unigram.android.transcription.WhisperModelManager.getInstance().getSelectedModel())
                             : key.equals("TextStyleOrder")
@@ -164,7 +167,9 @@ public class UnigramChatSettingsActivity extends UnigramSettingsFragment {
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
             });
         } else if (key.equals("LocalTranscriptionModel")) {
-            presentFragment(new org.unigram.android.transcription.LocalTranscriptionModelsActivity());
+            presentFragment(UnigramLocalTranscription.tinyAsrSelected()
+                    ? new org.telegram.ui.Dictation.SpeechSettingsActivity()
+                    : new org.unigram.android.transcription.LocalTranscriptionModelsActivity());
         } else if (key.equals("LocalTranscriptionThreads")) {
             int maximum = Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors()));
             int[] selected = {Math.max(0, Math.min(maximum, UnigramChatSettings.integer(key)))};

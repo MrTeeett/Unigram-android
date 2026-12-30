@@ -26,6 +26,7 @@ import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -1867,11 +1868,12 @@ public final class DictationAsr {
                     private long h = handle;
 
                     @Override
-                    public int read(float[] out, int off, int len) {
+                    public int read(float[] out, int off, int len) throws java.io.IOException {
                         final long cur = h;
                         if (cur == 0) return 0;
                         final int n = nativeDecodeRead(cur, out, off, len);
-                        return Math.max(0, n);
+                        if (n < 0) throw new java.io.IOException("Opus decoding failed");
+                        return n;
                     }
 
                     @Override
@@ -1895,12 +1897,12 @@ public final class DictationAsr {
     }
 
     /** Reads up to {@code targetTotal} samples from {@code stream} into {@code chunks} (5 s slices), returning true if EOF. */
-    private static boolean readPrefix(AudioSource stream, ArrayList<float[]> chunks, int[] totalSamples, int targetTotal, boolean[] cancelled) throws Exception {
-        while (!cancelled[0] && totalSamples[0] < targetTotal) {
+    private static boolean readPrefix(AudioSource stream, ArrayList<float[]> chunks, int[] totalSamples, int targetTotal, AtomicBoolean cancelled) throws Exception {
+        while (!cancelled.get() && totalSamples[0] < targetTotal) {
             final int want = Math.min(FILE_CHUNK_SAMPLES, targetTotal - totalSamples[0]);
             final float[] buf = new float[want];
             int got = 0;
-            while (!cancelled[0] && got < want) {
+            while (!cancelled.get() && got < want) {
                 final int r = stream.read(buf, got, want - got);
                 if (r <= 0) {
                     if (got > 0) {
@@ -1952,21 +1954,25 @@ public final class DictationAsr {
     }
 
     public static Runnable transcribeFile(String path, Route route, Context context, FileListener listener) {
-        final boolean[] cancelled = {false};
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final Runnable[] cancelWaiting = {null}; // UI thread, until the decoder is handed to the worker
         DictationLid.ensureForFile(ApplicationLoader.applicationContext);
         // the chat's model (tinylid's verdict, nearly always) loads, with tinypar, while the first chunks are decoded and heard
         if (route != null && !isLoaded(route.model) && isDownloaded(route.model)) {
             whenReady(route.model, ok -> {
-                if (ok) new Thread(() -> release(route.model, acquireParagraphs(route.model)), "DictationAsr").start();
+                if (ok && !cancelled.get()) new Thread(() -> {
+                    if (!cancelled.get()) release(route.model, acquireParagraphs(route.model));
+                }, "DictationAsr").start();
             });
         }
-        new Thread(() -> {
+        final Thread decoder = new Thread(() -> {
+            if (cancelled.get()) return;
             final long t0 = SystemClock.elapsedRealtime();
             final AudioSource stream = openAudioStream(path);
             if (stream == null) {
                 FileLog.d("Dictation: tinyasr: can't decode " + path);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!cancelled[0]) listener.onText(null, null, true);
+                    if (!cancelled.get()) listener.onText(null, null, true);
                 });
                 return;
             }
@@ -1976,7 +1982,7 @@ public final class DictationAsr {
             Route detected = route;
             try {
                 eof = readPrefix(stream, prefix, totalSamples, LID_INITIAL_SECONDS * 16000, cancelled);
-                if (cancelled[0]) {
+                if (cancelled.get()) {
                     stream.close();
                     return;
                 }
@@ -1984,23 +1990,23 @@ public final class DictationAsr {
                     stream.close();
                     FileLog.d("Dictation: tinyasr: empty audio " + path);
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (!cancelled[0]) listener.onText(null, null, true);
+                        if (!cancelled.get()) listener.onText(null, null, true);
                     });
                     return;
                 }
                 FileLog.d("Dictation: tinyasr: first " + totalSamples[0] / 16 + " ms decoded in " + (SystemClock.elapsedRealtime() - t0) + " ms");
                 final String[] sure = new String[1];
-                detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure);
-                if (!cancelled[0] && !eof && sure[0] == null && totalSamples[0] < LID_SECOND_SECONDS * 16000) {
+                detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure, cancelled);
+                if (!cancelled.get() && !eof && sure[0] == null && totalSamples[0] < LID_SECOND_SECONDS * 16000) {
                     eof = readPrefix(stream, prefix, totalSamples, LID_SECOND_SECONDS * 16000, cancelled);
-                    if (!cancelled[0]) {
-                        detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure);
+                    if (!cancelled.get()) {
+                        detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure, cancelled);
                     }
                 }
-                if (!cancelled[0] && !eof && sure[0] == null && totalSamples[0] < LID_FILE_SECONDS * 16000) {
+                if (!cancelled.get() && !eof && sure[0] == null && totalSamples[0] < LID_FILE_SECONDS * 16000) {
                     eof = readPrefix(stream, prefix, totalSamples, LID_FILE_SECONDS * 16000, cancelled);
-                    if (!cancelled[0]) {
-                        detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure);
+                    if (!cancelled.get()) {
+                        detected = detectRoute(concatPrefix(prefix, totalSamples[0]), route, sure, cancelled);
                     }
                 }
                 // tinylid heard "other" (or nothing it's sure of, with no model for it), and one language is picked in the
@@ -2014,11 +2020,11 @@ public final class DictationAsr {
                 FileLog.e("Dictation: tinyasr: prefix decode failed", e);
                 stream.close();
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!cancelled[0]) listener.onText(null, null, true);
+                    if (!cancelled.get()) listener.onText(null, null, true);
                 });
                 return;
             }
-            if (cancelled[0]) {
+            if (cancelled.get()) {
                 stream.close();
                 return;
             }
@@ -2027,7 +2033,7 @@ public final class DictationAsr {
             if (prefixEof) stream.close();
             final AudioSource remaining = prefixEof ? null : stream;
             AndroidUtilities.runOnUIThread(() -> {
-                if (cancelled[0]) {
+                if (cancelled.get()) {
                     if (remaining != null) remaining.close();
                     return;
                 }
@@ -2043,8 +2049,8 @@ public final class DictationAsr {
                     final long[] bytes = new long[2];
                     progress[0] = () -> {
                         if (progress[0] == null) return;
-                        if (cancelled[0] || !isDownloading(r.model)) {
-                            if (cancelled[0] || isDownloaded(r.model)) { // loading it now (a moment), or not wanted
+                        if (cancelled.get() || !isDownloading(r.model)) {
+                            if (cancelled.get() || isDownloaded(r.model)) { // loading it now (a moment), or not wanted
                                 removeListener(progress[0]);
                                 progress[0] = null;
                                 listener.onDownload(language, false, 0, 0);
@@ -2056,13 +2062,14 @@ public final class DictationAsr {
                     };
                     addListener(progress[0]);
                 }
-                whenReady(r.model, ok -> {
+                final Ready ready = ok -> {
+                    cancelWaiting[0] = null;
                     if (progress[0] != null) {
                         removeListener(progress[0]);
                         progress[0] = null;
                         listener.onDownload(null, false, 0, 0);
                     }
-                    if (cancelled[0]) {
+                    if (cancelled.get()) {
                         if (remaining != null) remaining.close();
                         return;
                     }
@@ -2079,14 +2086,25 @@ public final class DictationAsr {
                             FileLog.e("Dictation: tinyasr: transcription failed", e);
                             if (remaining != null) remaining.close();
                             AndroidUtilities.runOnUIThread(() -> {
-                                if (!cancelled[0]) listener.onText(null, null, true);
+                                if (!cancelled.get()) listener.onText(null, null, true);
                             });
                         }
                     }, "DictationAsrFile").start();
-                });
+                };
+                cancelWaiting[0] = () -> {
+                    if (r.model.waiting.remove(ready)) ready.done(false);
+                };
+                whenReady(r.model, ready);
             });
-        }, "DictationAsrFile").start();
-        return () -> cancelled[0] = true;
+        }, "DictationAsrFile");
+        decoder.start();
+        return () -> {
+            cancelled.set(true);
+            decoder.interrupt();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (cancelWaiting[0] != null) cancelWaiting[0].run();
+            });
+        };
     }
 
     // ---------------------------------------------------------------- decoded audio (story captions)
@@ -2113,7 +2131,7 @@ public final class DictationAsr {
         final Route base = route(null);
         if (base == null || pcm == null || pcm.length == 0) return null;
         final String[] sure = new String[1];
-        final Route r = detectRoute(pcm, base, sure);
+        final Route r = detectRoute(pcm, base, sure, null);
         if (r == base) return null; // base: nothing heard, not a verdict
         if (sure[0] != null && heardOut != null) heardOut[0] = r != null ? r.langs : "-" + sure[0];
         if (sureOut != null) sureOut[0] = sure[0] != null && r != null;
@@ -2169,9 +2187,9 @@ public final class DictationAsr {
     }
 
     private static Runnable transcribe(ArrayList<float[]> prefix, AudioSource stream, Route route, Context context, FileListener listener) {
-        final boolean[] cancelled = {false};
+        final AtomicBoolean cancelled = new AtomicBoolean();
         whenReady(route.model, true, ok -> {
-            if (cancelled[0]) {
+            if (cancelled.get()) {
                 if (stream != null) stream.close();
                 return;
             }
@@ -2187,12 +2205,12 @@ public final class DictationAsr {
                     FileLog.e("Dictation: tinyasr: transcription failed", e);
                     if (stream != null) stream.close();
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (!cancelled[0]) listener.onText(null, null, true);
+                        if (!cancelled.get()) listener.onText(null, null, true);
                     });
                 }
             }, "DictationAsrFile").start();
         });
-        return () -> cancelled[0] = true;
+        return () -> cancelled.set(true);
     }
 
     private static final int LID_FILE_SECONDS = 90; // audio tinylid's speech (first 30 s of it) is looked for in
@@ -2214,12 +2232,8 @@ public final class DictationAsr {
 
     /** On a background thread: the route tinylid's verdict on the file gives; without a verdict, {@code fallback}; null
      *  when the verdict is a language nothing here can recognize ("other", or one no model has). */
-    private static Route detectRoute(float[] pcm, Route fallback) {
-        return detectRoute(pcm, fallback, null);
-    }
-
-    /** {@code sureOut[0]}: tinylid's language when it was sure of it ("ru", "other"), else null. */
-    private static Route detectRoute(float[] pcm, Route fallback, String[] sureOut) {
+    private static Route detectRoute(float[] pcm, Route fallback, String[] sureOut, AtomicBoolean cancelled) {
+        if (cancelled != null && cancelled.get()) return null;
         final int n = Math.min(pcm.length, LID_FILE_SECONDS * 16000);
         final byte[] pcm16 = new byte[n * 2];
         for (int i = 0; i < n; i++) {
@@ -2230,6 +2244,7 @@ public final class DictationAsr {
         final int[] speechMs = {0};
         final long t0 = SystemClock.elapsedRealtime();
         DictationLid.awaitLoad(LID_WAIT_MS); // the first time: still downloading / loading
+        if (cancelled != null && cancelled.get()) return null;
         final String shortLangs = fileLidLanguages(fallback);
         final float[] probs = DictationLid.predictNow(pcm16, 500, speechMs, LID_FILE_SHORT_MS, shortLangs);
         final DictationLid.Verdict v = DictationLid.verdict(probs, .6f);
@@ -2250,7 +2265,7 @@ public final class DictationAsr {
     /** {@code paragraphs}: a voice message's text, on the copy of the model with tinypar when there is one
      *  ({@link #acquireParagraphs}); else (a story's captions) the plain model. Streams {@code prefix} (if any) followed
      *  by {@code stream} (if any) in 5 s chunks, draining words after each push and always closing {@code stream}. */
-    private static void transcribeStream(ArrayList<float[]> prefix, AudioSource stream, Route route, Context context, FileListener listener, boolean[] cancelled, boolean paragraphs) {
+    private static void transcribeStream(ArrayList<float[]> prefix, AudioSource stream, Route route, Context context, FileListener listener, AtomicBoolean cancelled, boolean paragraphs) throws Exception {
         if (paragraphs) org.telegram.ui.Components.ChatAutoplayCaptions.setForegroundTranscribing(true);
         pinToFastCores();
         final Model model = route.model;
@@ -2266,7 +2281,7 @@ public final class DictationAsr {
             if (m != 0) release(model);
             FileLog.d("Dictation: tinyasr: can't transcribe");
             AndroidUtilities.runOnUIThread(() -> {
-                if (!cancelled[0]) listener.onText(null, null, true);
+                if (!cancelled.get()) listener.onText(null, null, true);
             });
             return;
         }
@@ -2275,10 +2290,10 @@ public final class DictationAsr {
         final boolean[] first = {true};
         try {
             if (prefix != null) {
-                for (int i = 0; !cancelled[0] && i < prefix.size(); i++) {
+                for (int i = 0; !cancelled.get() && i < prefix.size(); i++) {
                     final float[] buf = prefix.set(i, null); // release each prefix chunk as soon as pushed
                     if (buf == null || buf.length == 0) continue;
-                    for (int off = 0; !cancelled[0] && off < buf.length; off += FILE_CHUNK_SAMPLES) {
+                    for (int off = 0; !cancelled.get() && off < buf.length; off += FILE_CHUNK_SAMPLES) {
                         final int len = Math.min(FILE_CHUNK_SAMPLES, buf.length - off);
                         nativeFilePush(f, buf, off, len);
                         drainFilePieces(f, t0, first, text, timings, listener, cancelled);
@@ -2286,22 +2301,16 @@ public final class DictationAsr {
                 }
                 prefix.clear();
             }
-            if (stream != null && !cancelled[0]) {
+            if (stream != null && !cancelled.get()) {
                 final float[] buf = new float[FILE_CHUNK_SAMPLES];
-                while (!cancelled[0]) {
-                    final int n;
-                    try {
-                        n = stream.read(buf, 0, FILE_CHUNK_SAMPLES);
-                    } catch (Throwable e) {
-                        FileLog.e("Dictation: tinyasr: stream read failed", e);
-                        break;
-                    }
-                    if (n <= 0) break;
+                while (!cancelled.get()) {
+                    final int n = stream.read(buf, 0, FILE_CHUNK_SAMPLES);
+                    if (n <= 0 || cancelled.get()) break;
                     nativeFilePush(f, buf, 0, n);
                     drainFilePieces(f, t0, first, text, timings, listener, cancelled);
                 }
             }
-            if (!cancelled[0]) {
+            if (!cancelled.get()) {
                 nativeFileFinish(f);
                 drainFilePieces(f, t0, first, text, timings, listener, cancelled);
             }
@@ -2315,9 +2324,9 @@ public final class DictationAsr {
         post(listener, cancelled, text.toString(), timings, true);
     }
 
-    private static void drainFilePieces(long f, long t0, boolean[] first, StringBuilder text, ArrayList<Integer> timings, FileListener listener, boolean[] cancelled) {
+    private static void drainFilePieces(long f, long t0, boolean[] first, StringBuilder text, ArrayList<Integer> timings, FileListener listener, AtomicBoolean cancelled) {
         String piece;
-        while (!cancelled[0] && (piece = nativeFileNext(f)) != null) {
+        while (!cancelled.get() && (piece = nativeFileNext(f)) != null) {
             if (first[0]) {
                 first[0] = false;
                 FileLog.d("Dictation: tinyasr: file, first words in " + (SystemClock.elapsedRealtime() - t0) + " ms");
@@ -2331,11 +2340,11 @@ public final class DictationAsr {
         }
     }
 
-    private static void post(FileListener listener, boolean[] cancelled, String text, ArrayList<Integer> timings, boolean done) {
+    private static void post(FileListener listener, AtomicBoolean cancelled, String text, ArrayList<Integer> timings, boolean done) {
         final int[] words = new int[timings.size()];
         for (int i = 0; i < words.length; i++) words[i] = timings.get(i);
         AndroidUtilities.runOnUIThread(() -> {
-            if (!cancelled[0]) listener.onText(text, words, done);
+            if (!cancelled.get()) listener.onText(text, words, done);
         });
     }
 

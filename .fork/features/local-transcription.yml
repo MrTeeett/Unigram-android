@@ -3062,6 +3062,7 @@ owned_paths:
   - .fork/transcription/gguf-runtime-files.sha256
   - .fork/transcription/gguf/unigram_gguf_unavailable.cpp
 integration_paths:
+  - TMessagesProj/jni/tinyasr_jni.c
   - TMessagesProj/build.gradle
   - TMessagesProj/jni/CMakeLists.txt
   - TMessagesProj/src/main/java/org/telegram/ui/Components/TranscribeButton.java
@@ -3069,13 +3070,21 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
   - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramChatSettingsActivity.java
   - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGeneralSettingsCell.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Dictation/DictationAsr.java
+  - TMessagesProj/src/main/java/org/telegram/ui/Dictation/SpeechSettingsActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/VoiceLive/VoiceLive.java
 hooks:
+  - local-transcription-opus-read
   - telegram-api-gradle-config
   - unigram-local-transcription-cmakelists-txt
   - unigram-local-transcription-transcribebutton-java
   - unigram-chat-message-cell
   - translation-chat-text-context-action
+  - local-transcription-dictation-asr
+  - local-transcription-speech-settings
+  - local-transcription-voice-live
 external_endpoints:
+  - Telegram speech model catalog and language files via the account file loader
   - huggingface.co (pinned model downloads)
   - HTTPS model CDN subdomains of huggingface.co and hf.co
 dependencies:
@@ -3083,9 +3092,9 @@ dependencies:
   - general-settings
   - network-policy
 upstream_touch_budget:
-  max_files: 5
-  max_hunks: 129
-  max_added_lines: 408
+  max_files: 9
+  max_hunks: 176
+  max_added_lines: 485
 acceptance_tests:
   - id: transcription-thread-slider-controller
     kind: native

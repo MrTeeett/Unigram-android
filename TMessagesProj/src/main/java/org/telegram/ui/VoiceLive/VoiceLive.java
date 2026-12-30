@@ -38,15 +38,17 @@ public final class VoiceLive {
     }
 
     /** [VOICE-FIELD-SAVE] the paused field's checkbox: the voice is sent with its recognised text as the transcription
-     *  (on by default; the last choice is kept) */
+     *  (opt-in for local providers, with a separate saved choice) */
     public static final String SAVE_TEXT_KEY = "voice_field_save_text";
 
     public static boolean isSaveText() {
-        return MessagesController.getGlobalMainSettings().getBoolean(SAVE_TEXT_KEY, true);
+        boolean local = org.unigram.android.transcription.UnigramLocalTranscription.offlineSelected();
+        return MessagesController.getGlobalMainSettings().getBoolean(local ? SAVE_TEXT_KEY + "_offline" : SAVE_TEXT_KEY, !local);
     }
 
     public static void setSaveText(boolean on) {
-        MessagesController.getGlobalMainSettings().edit().putBoolean(SAVE_TEXT_KEY, on).apply();
+        boolean local = org.unigram.android.transcription.UnigramLocalTranscription.offlineSelected();
+        MessagesController.getGlobalMainSettings().edit().putBoolean(local ? SAVE_TEXT_KEY + "_offline" : SAVE_TEXT_KEY, on).apply();
     }
 
     /** On, and the server has speech models: tinyasr (as dictation) needs nothing more. */

@@ -14,7 +14,7 @@ Unigram is in development. Published APKs will appear on the Releases page.
 ## Features
 
 - Choose a translation service or configure an AI translation provider.
-- [Transcribe voice messages on the device](.fork/docs/local-transcription.md) with Whisper and other CPU models.
+- [Transcribe voice messages on the device](.fork/docs/local-transcription.md) with Telegram TinyASR, Whisper or Parakeet.
 - Hide the news feed under Unigram Settings → General → Hide news feed. You can still open individual channels.
 - [Pair devices with a QR code](.fork/docs/settings-sync.md) and sync selected settings between Android and Desktop using your own server.
 - [Use an embedded Xray proxy](.fork/docs/xray-proxy.md) for Telegram connections.

@@ -9,8 +9,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = {
-    "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSettingsSync.java": "6ac967c886fe35bd300d6e52a14ab0a56d84831b84e0f8df83be0ad174aee738",
-    ".fork/contracts/settings-sync-registry.v1.json": "c32a3364f7bfe893a49364bc418dc798efa51e8ac5c04f61213572c97ab80a33",
+    "TMessagesProj/src/main/java/org/unigram/shared/contracts/UnigramSettingsSync.java": "f5bd7f25bd33425c19a02733fbe1cdcd8b189f1a7cd7d3ec0d5c803ed6e8e966",
+    ".fork/contracts/settings-sync-registry.v1.json": "9053eea49d7c32c9e16c38e3f9d31ca82e06dad861f5ae764e0fd7b3fe97efba",
     ".fork/contracts/settings-sync-policy.v1.json": "140d961b4e2780692cb91e93eb8ce290f7c3f71952790f1ac64140570fb2f6c0",
 }
 
