@@ -27,7 +27,8 @@ public final class UnigramProfileFiles {
 
     private static boolean privateName(String name) {
         name = name.toLowerCase(Locale.ROOT);
-        return name.endsWith(".attheme") || name.endsWith(".wp")
+        return name.startsWith("news_translations_") && name.endsWith(".dat")
+                || name.endsWith(".attheme") || name.endsWith(".wp")
                 || (name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png")) && (name.contains("_wp") || name.contains("wallpaper")
                 || name.endsWith("_v5.jpg") || name.endsWith("_v8_debug.jpg"));
     }

@@ -5,9 +5,9 @@
   "tracked_ref": "refs/heads/master",
   "integrated": {
     "tag": null,
-    "commit": "21f7d109da6ab3506c9e9577f98c6a38771ab335",
-    "version": "13.2.2",
-    "version_code": 7303
+    "commit": "6121048fa20114a8a44534ffad0758a5587be63d",
+    "version": "13.5.0",
+    "version_code": 7494
   },
   "probe": {
     "ref": "refs/heads/master",

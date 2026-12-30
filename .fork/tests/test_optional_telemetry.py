@@ -16,6 +16,7 @@ TELEMETRY = JAVA / "org/unigram/shared/contracts/UnigramTelemetryCategory.java"
 APPLICATION_LOADER = JAVA / "org/telegram/messenger/ApplicationLoader.java"
 FILE_LOG = JAVA / "org/telegram/messenger/FileLog.java"
 VOIP_DEBUG = JAVA / "org/telegram/messenger/voip/VoIPDebugToSend.java"
+FEED_REPORTS = JAVA / "org/telegram/messenger/FeedReports.java"
 READ_METRICS = (
     JAVA
     / "org/telegram/ui/Components/chat/ChatActivityMessageMetricsView.java"
@@ -215,26 +216,26 @@ class OptionalTelemetryPolicyTests(unittest.TestCase):
         self.assertIn("pending.put(callId, data);", push)
         self.assertNotIn(self.POLICY_CALL, push)
         marker = "UnigramTelemetryCategory.CALL_DEBUG_UPLOAD"
-        self.assertLess(done.index(marker), done.index("new TL_phone.saveCallDebug()"))
-        self.assertLess(done.index(marker), done.index("new TL_phone.saveCallLog()"))
+        self.assertLess(done.index(marker), done.index("new TLMethod_phone_saveCallDebug()"))
+        self.assertLess(done.index(marker), done.index("new TLMethod_phone_saveCallLog()"))
 
     def test_read_metrics_are_denied_before_collection_and_upload(self):
         source = read(READ_METRICS)
         marker = "UnigramTelemetryCategory.READ_METRICS"
         pure = "UnigramPrivacyPolicy.isOptionalTelemetryAllowed("
         attempt = "UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed("
-        finish = method_body(source, "public void finish()")
-        process = method_body(source, "private void processCurrentFrame()")
-        flush = method_body(source, "private void flushImpl()")
         attached = method_body(source, "protected void onAttachedToWindow()")
-        self.assertIn(pure, finish)
-        self.assertIn(pure, process)
-        self.assertIn(pure, attached)
-        self.assertLess(finish.index(marker), finish.index("pendingMetrics.add("))
-        self.assertLess(process.index(marker), process.index("watchers.put("))
-        self.assertLess(flush.index(marker), flush.index("TL_messages_reportReadMetrics"))
-        self.assertLess(attached.index(marker), attached.index("addOnPreDrawListener"))
-        self.assertLess(flush.index("if (!pendingMetrics.isEmpty())"), flush.index(attempt))
+        self.assertLess(attached.index(pure + marker), attached.index("addOnPreDrawListener"))
+        self.assertLess(source.index(pure + marker), source.index("new FeedReports.Reads("))
+        reports = read(FEED_REPORTS)
+        self.assertIn(pure + marker, reports)
+        add = method_body(reports, "public void add(FeedTelemetry.Metric metric)")
+        self.assertLess(add.index("!metricsAllowed()"), add.index("pending.add("))
+        flush = method_body(reports, "private void flush()")
+        self.assertLess(flush.index(attempt + marker), flush.index("new TLMethod_messages_reportReadMetrics"))
+        send = method_body(reports, "public Runnable send(List<FeedTelemetry.Event>")
+        self.assertLess(send.index(attempt + marker), send.index("new TLMethod_messages_reportFeedEvents"))
+        self.assertIn("!batch.get(0).isCall()", send)
 
     def test_every_live_help_save_app_log_creator_is_guarded(self):
         marker = "UnigramPrivacyPolicy.isOptionalTelemetryAttemptAllowed(UnigramTelemetryCategory.PREMIUM_APP_LOG)"
@@ -246,7 +247,7 @@ class OptionalTelemetryPolicyTests(unittest.TestCase):
         found = {}
         telegram_root = JAVA / "org/telegram"
         for path in telegram_root.rglob("*.java"):
-            count = read(path).count("new TLRPC.TL_help_saveAppLog()")
+            count = read(path).count("new TLMethod_help_saveAppLog()")
             if count:
                 found[path] = count
         self.assertEqual(expected, found)
@@ -272,6 +273,7 @@ class OptionalTelemetryMetadataTests(unittest.TestCase):
         "optional-telemetry-crash-gateway": APPLICATION_LOADER.relative_to(ROOT).as_posix(),
         "optional-telemetry-crashlytics-auto-init": HOCKEY_MANIFEST.relative_to(ROOT).as_posix(),
         "optional-telemetry-call-debug": VOIP_DEBUG.relative_to(ROOT).as_posix(),
+        "optional-telemetry-feed-reports": FEED_REPORTS.relative_to(ROOT).as_posix(),
         "optional-telemetry-read-metrics": READ_METRICS.relative_to(ROOT).as_posix(),
         "optional-telemetry-premium-app-log": PREMIUM.relative_to(ROOT).as_posix(),
         "optional-telemetry-push-app-log": PUSH.relative_to(ROOT).as_posix(),
@@ -346,7 +348,7 @@ class OptionalTelemetryMetadataTests(unittest.TestCase):
         for hook_id, path in self.EXPECTED_HOOKS.items():
             self.assertIn("  - " + hook_id, feature)
             self.assertIn("  - " + path, feature)
-        self.assertIn("max_files: 7", feature)
+        self.assertIn("max_files: 8", feature)
         for acceptance in (
             "crash-upload-runtime-deny",
             "call-debug-runtime-deny",

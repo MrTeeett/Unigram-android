@@ -7,6 +7,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.ChatRightsEditActivity;
@@ -16,7 +17,7 @@ public final class UnigramChatModeration {
     private UnigramChatModeration() {}
 
     private static TLRPC.ChatParticipant participant(MessageObject message) {
-        TLRPC.ChatFull info = MessagesController.getInstance(message.currentAccount).getChatFull(-message.getDialogId());
+        TLGen_ChatFull info = MessagesController.getInstance(message.currentAccount).getChatFull(-message.getDialogId());
         if (info == null || info.participants == null) return null;
         for (TLRPC.ChatParticipant p : info.participants.participants) {
             if (p.user_id == message.getFromChatId()) return p;
@@ -27,7 +28,7 @@ public final class UnigramChatModeration {
     public static boolean allowed(MessageObject message, boolean admin) {
         if (message == null || message.getDialogId() >= 0 || message.getFromChatId() <= 0
                 || message.getFromChatId() == UserConfig.getInstance(message.currentAccount).getClientUserId()) return false;
-        TLRPC.Chat chat = MessagesController.getInstance(message.currentAccount).getChat(-message.getDialogId());
+        TLGen_Chat chat = MessagesController.getInstance(message.currentAccount).getChat(-message.getDialogId());
         TLRPC.ChatParticipant p = participant(message);
         if (chat == null || p == null) return false;
         if (!ChatObject.isChannel(chat)) return chat.creator && !(p instanceof TLRPC.TL_chatParticipantCreator);
@@ -40,7 +41,7 @@ public final class UnigramChatModeration {
 
     public static void open(ChatActivity fragment, MessageObject message, boolean admin) {
         if (!allowed(message, admin) || fragment.getParentActivity() == null) return;
-        TLRPC.Chat chat = fragment.getCurrentChat();
+        TLGen_Chat chat = fragment.getCurrentChat();
         TLRPC.ChatParticipant p = participant(message);
         if (chat == null || chat.id != -message.getDialogId() || p == null) return;
         TLRPC.ChannelParticipant channel = p instanceof TLRPC.TL_chatChannelParticipant

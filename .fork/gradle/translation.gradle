@@ -1,5 +1,3 @@
-apply plugin: 'org.jetbrains.kotlin.android'
-
 if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
     throw new GradleException('The pinned Nagram translator bytecode requires JDK 21 or newer to build.')
 }
@@ -9,7 +7,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = '17' }
     defaultConfig {
         consumerProguardFiles rootProject.file('.fork/translation/translator-consumer-rules.pro')
     }

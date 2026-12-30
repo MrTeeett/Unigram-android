@@ -10,6 +10,7 @@ import org.unigram.android.translation.donor.translate.Translator
 import org.unigram.android.translation.donor.utils.AlertUtil
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_iv
+import org.telegram.tlgen.*;
 import org.telegram.ui.ArticleViewer
 import java.util.WeakHashMap
 
@@ -20,12 +21,12 @@ object UnigramArticleTranslation {
         val texts = HashMap<String, String>()
         var job: Job? = null
     }
-    private val states = WeakHashMap<TLRPC.WebPage, State>()
+    private val states = WeakHashMap<TLGen_WebPage, State>()
 
-    @JvmStatic fun isEnabled(page: TLRPC.WebPage?): Boolean =
+    @JvmStatic fun isEnabled(page: TLGen_WebPage?): Boolean =
         states[page]?.let { it.enabled && it.revision == UnigramDonorTranslator.revision() } == true
 
-    @JvmStatic fun cancel(page: TLRPC.WebPage?) {
+    @JvmStatic fun cancel(page: TLGen_WebPage?) {
         states[page]?.let { state ->
             if (state.job?.isActive == true) state.enabled = false
             state.job?.cancel()
@@ -33,14 +34,14 @@ object UnigramArticleTranslation {
         }
     }
 
-    @JvmStatic fun textFor(page: TLRPC.WebPage?, original: String?): String? {
+    @JvmStatic fun textFor(page: TLGen_WebPage?, original: String?): String? {
         val state = states[page]
         return if (state?.enabled == true && state.revision == UnigramDonorTranslator.revision())
             state.texts[original] ?: original else original
     }
 
     @JvmStatic fun toggle(viewer: ArticleViewer, context: Context, account: Int,
-            page: TLRPC.WebPage?, blocks: List<Any>) {
+            page: TLGen_WebPage?, blocks: List<Any>) {
         if (page == null) return
         val revision = UnigramDonorTranslator.revision()
         val state = states[page]?.takeIf { it.revision == revision }

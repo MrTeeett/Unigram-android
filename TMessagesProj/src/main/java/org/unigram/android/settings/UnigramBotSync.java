@@ -15,8 +15,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayInputStream;
 import java.security.MessageDigest;
@@ -405,7 +404,7 @@ public final class UnigramBotSync {
         private UnigramSettingsFile.Account account;
         private String accountScope, previous = "", encoded, fingerprint;
         private Head remote, outgoing;
-        private TLRPC.InputUser bot;
+        private TLGen_InputUser bot;
         private int request;
         private volatile boolean finished;
         private boolean publishing, wroteChunks, automaticUpload;
@@ -455,15 +454,15 @@ public final class UnigramBotSync {
                 }
                 AndroidUtilities.runOnUIThread(deadline, background ? 120000 : 300000);
                 update("reading", 0, 0);
-                TLRPC.User user = MessagesController.getInstance(slot).getUser(BOT_ID);
+                TLGen_User user = MessagesController.getInstance(slot).getUser(BOT_ID);
                 if (user != null && user.bot && user.access_hash != 0) { bot = MessagesController.getInstance(slot).getInputUser(user); cleanupThenReady(); }
                 else {
-                    TLRPC.TL_contacts_resolveUsername resolve = new TLRPC.TL_contacts_resolveUsername(); resolve.username = BOT_NAME;
+                    TLMethod_contacts_resolveUsername resolve = new TLMethod_contacts_resolveUsername(); resolve.username = BOT_NAME;
                     request(resolve, response -> {
-                        if (!(response instanceof TLRPC.TL_contacts_resolvedPeer)) { fail("bot_unavailable"); return; }
-                        TLRPC.TL_contacts_resolvedPeer result = (TLRPC.TL_contacts_resolvedPeer) response;
-                        if (!(result.peer instanceof TLRPC.TL_peerUser) || result.peer.user_id != BOT_ID) { fail("bot_unavailable"); return; }
-                        for (TLRPC.User resolved : result.users) {
+                        if (!(response instanceof TLGen_contacts_ResolvedPeer)) { fail("bot_unavailable"); return; }
+                        TLGen_contacts_ResolvedPeer result = (TLGen_contacts_ResolvedPeer) response;
+                        if (!(result.peer instanceof TLGen_Peer_peerUser) || result.peer.user_id != BOT_ID) { fail("bot_unavailable"); return; }
+                        for (TLGen_User resolved : result.users) {
                             if (resolved.id != BOT_ID || !resolved.bot || resolved.access_hash == 0) continue;
                             MessagesController.getInstance(slot).putUsers(result.users, false);
                             bot = MessagesController.getInstance(slot).getInputUser(resolved); cleanupThenReady(); return;
@@ -760,11 +759,11 @@ public final class UnigramBotSync {
         }
 
         private void invoke(String method, JSONObject params, JsonCallback done) {
-            TL_bots.invokeWebViewCustomMethod value = new TL_bots.invokeWebViewCustomMethod();
-            value.bot = bot; value.custom_method = method; value.params = new TLRPC.TL_dataJSON(); value.params.data = params.toString();
+            TLMethod_bots_invokeWebViewCustomMethod value = new TLMethod_bots_invokeWebViewCustomMethod();
+            value.bot = bot; value.custom_method = method; value.params = new TLGen_DataJSON(); value.params.data = params.toString();
             request(value, response -> {
-                if (!(response instanceof TLRPC.TL_dataJSON)) throw UnigramSyncWire.failed();
-                String data = ((TLRPC.TL_dataJSON) response).data;
+                if (!(response instanceof TLGen_DataJSON)) throw UnigramSyncWire.failed();
+                String data = ((TLGen_DataJSON) response).data;
                 if (data == null || data.length() > 200000) throw UnigramSyncWire.failed();
                 done.complete(data);
             });
@@ -780,7 +779,7 @@ public final class UnigramBotSync {
             } catch (Exception | LinkageError unavailable) { fail("telegram_failed"); }
         }
 
-        private void request(TLObject value, Reply done) {
+        private void request(org.telegram.tgnet.TLMethod<?> value, Reply done) {
             if (!valid()) return;
             AndroidUtilities.runOnUIThread(timeout, 45000);
             if (background) ConnectionsManager.getInstance(slot).resumeNetworkMaybe();

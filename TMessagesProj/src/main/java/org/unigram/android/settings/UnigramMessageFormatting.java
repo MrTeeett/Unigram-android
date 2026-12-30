@@ -20,6 +20,7 @@ import org.unigram.shared.contracts.UnigramMessageTable;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.QuoteSpan;
 import org.telegram.ui.Components.TextStyleSpan;
 import org.telegram.ui.iv.BlockRow;
@@ -134,14 +135,14 @@ public final class UnigramMessageFormatting {
         CharSequence title = RichTextStyle.toSimpleSpannable(table.title, table);
         if (!TextUtils.isEmpty(title)) result.append(bold(title)).append('\n');
         if (table.rows == null || table.rows.isEmpty()) return result;
-        List<TL_iv.pageTableCell> first = table.rows.get(0).cells;
+        List<TLGen_PageTableCell> first = table.rows.get(0).cells;
         boolean header = first != null && !first.isEmpty();
-        if (first != null) for (TL_iv.pageTableCell cell : first) header &= cell.header;
+        if (first != null) for (TLGen_PageTableCell cell : first) header &= cell.header;
         boolean canGrid = !inQuote, spanned = false;
         ArrayList<List<String>> values = new ArrayList<>();
-        for (TL_iv.pageTableRow row : table.rows) {
+        for (TLGen_PageTableRow row : table.rows) {
             ArrayList<String> cells = new ArrayList<>();
-            for (TL_iv.pageTableCell cell : row.cells) {
+            for (TLGen_PageTableCell cell : row.cells) {
                 spanned |= cell.colspan > 1 || cell.rowspan > 1;
                 canGrid &= plain(cell.text);
                 cells.add(RichTextStyle.plainOf(cell.text));
@@ -176,7 +177,7 @@ public final class UnigramMessageFormatting {
         for (int r = header ? 1 : 0; r < table.rows.size(); r++) {
             if (card) result.append("\n\n");
             card = true;
-            List<TL_iv.pageTableCell> cells = table.rows.get(r).cells;
+            List<TLGen_PageTableCell> cells = table.rows.get(r).cells;
             for (int c = 0; c < cells.size(); c++) {
                 if (c > 0) result.append('\n');
                 CharSequence label = compact ? String.valueOf(c + 1) : header && c < first.size()

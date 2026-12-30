@@ -8,7 +8,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ChannelAdminLogActivity;
@@ -26,8 +26,8 @@ public final class UnigramChatHeader {
     private UnigramChatHeader() {}
 
     public static void fill(ChatActivity chat, ActionBarMenuItem menu) {
-        TLRPC.Chat current = chat.getCurrentChat();
-        TLRPC.ChatFull info = chat.getCurrentChatInfo();
+        TLGen_Chat current = chat.getCurrentChat();
+        TLGen_ChatFull info = chat.getCurrentChatInfo();
         if (current != null) {
             add(menu, "ChannelAdministrators", ADMIN, R.drawable.msg_admins);
             add(menu, "EventLog", LOG, R.drawable.msg_log);
@@ -54,8 +54,8 @@ public final class UnigramChatHeader {
     }
 
     public static void update(ChatActivity chat, ActionBarMenuItem menu) {
-        TLRPC.Chat current = chat.getCurrentChat();
-        TLRPC.ChatFull info = chat.getCurrentChatInfo();
+        TLGen_Chat current = chat.getCurrentChat();
+        TLGen_ChatFull info = chat.getCurrentChatInfo();
         boolean admin = ChatObject.hasAdminRights(current);
         menu.setSubItemShown(ADMIN, admin);
         menu.setSubItemShown(PERMISSIONS, admin);
@@ -95,8 +95,8 @@ public final class UnigramChatHeader {
             return true;
         }
         if (id < ADMIN || id > HIDE_TITLE) return false;
-        TLRPC.Chat current = chat.getCurrentChat();
-        TLRPC.ChatFull info = chat.getCurrentChatInfo();
+        TLGen_Chat current = chat.getCurrentChat();
+        TLGen_ChatFull info = chat.getCurrentChatInfo();
         if (id <= MEMBERS) {
             if (!ChatObject.hasAdminRights(current)) return true;
             if (id == LOG) {

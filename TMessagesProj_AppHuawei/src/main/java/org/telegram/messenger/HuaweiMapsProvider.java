@@ -2,6 +2,7 @@ package org.telegram.messenger;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.location.Location;
@@ -76,7 +77,7 @@ public class HuaweiMapsProvider implements IMapsProvider {
     }
 
     @Override
-    public IMarkerOptions onCreateMarkerOptions() {
+    public IMarkerOptions onCreateMarkerOptions(IMapView mapView) {
         return new HuaweiMarkerOptions();
     }
 
@@ -297,7 +298,7 @@ public class HuaweiMapsProvider implements IMapsProvider {
             }
 
             @Override
-            public void setRotation(int rotation) {
+            public void setRotation(float rotation) {
                 marker.setRotation(rotation);
             }
 
@@ -307,7 +308,7 @@ public class HuaweiMapsProvider implements IMapsProvider {
             }
 
             @Override
-            public void setIcon(int resId) {
+            public void setIcon(Resources resources, int resId) {
                 marker.setIcon(BitmapDescriptorFactory.fromResource(resId));
             }
 
@@ -460,13 +461,13 @@ public class HuaweiMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public IMarkerOptions icon(Bitmap bitmap) {
+        public IMarkerOptions icon(Resources resources, Bitmap bitmap) {
             markerOptions.icon(BitmapDescriptorFactory.fromBitmap(bitmap));
             return this;
         }
 
         @Override
-        public IMarkerOptions icon(int resId) {
+        public IMarkerOptions icon(Resources resources, int resId) {
             markerOptions.icon(BitmapDescriptorFactory.fromResource(resId));
             return this;
         }

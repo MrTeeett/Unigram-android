@@ -225,6 +225,8 @@ public final class UnigramLocalTranscription {
             if (error == null) {
                 message.messageOwner.voiceTranscriptionId = 0;
                 message.messageOwner.voiceTranscription = text;
+                message.messageOwner.voiceTranscriptionWords = null;
+                message.messageOwner.voiceTranscriptionLocal = true;
                 message.messageOwner.voiceTranscriptionFinal = true;
                 message.messageOwner.voiceTranscriptionOpen = true;
                 TranscribeButton.openVideoTranscription(message);
@@ -249,7 +251,7 @@ public final class UnigramLocalTranscription {
 
     private static void notifyChanged(MessageObject message) {
         NotificationCenter.getInstance(message.currentAccount).postNotificationName(NotificationCenter.voiceTranscriptionUpdate,
-                message, Long.valueOf(0), message.messageOwner.voiceTranscription,
+                message, null, null,
                 message.messageOwner.voiceTranscriptionOpen, message.messageOwner.voiceTranscriptionFinal);
     }
 

@@ -3,6 +3,7 @@ package org.unigram.android.translation;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import java.util.ArrayList;
 import java.util.WeakHashMap;
 import java.util.Arrays;
@@ -24,7 +25,7 @@ public final class UnigramTranslationMessages {
         }
     }
 
-    public static void preservePoll(TLRPC.TL_messageMediaPoll media, TLRPC.TL_poll poll) {
+    public static void preservePoll(TLRPC.TL_messageMediaPoll media, TLGen_Poll poll) {
         if (media.poll == null) return;
         if (media.poll.question.text.equals(poll.question.text)) poll.translatedQuestion = media.poll.translatedQuestion;
         for (TLRPC.PollAnswer answer : poll.answers) {

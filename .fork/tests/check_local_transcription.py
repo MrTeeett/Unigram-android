@@ -125,12 +125,12 @@ if PLATFORM == 'android':
     require('add_library(unigram_whisper SHARED whisper_jni.cpp)' in native_build, 'JNI shared library not registered')
     require('max-page-size=16384' in native_build, 'Android 16 KiB page configuration missing')
     resources = {}
-    for locale in ('values', 'values-ru-rRU'):
+    for locale in ('values', 'values-ru'):
         values = ET.fromstring(read('TMessagesProj/src/main/res/' + locale + '/unigram_transcription.xml'))
         names = [node.attrib['name'] for node in values]
         require(len(names) == len(set(names)), 'Duplicate transcription resource')
         resources[locale] = set(names)
-    require(resources['values'] == resources['values-ru-rRU'], 'Transcription locales differ')
+    require(resources['values'] == resources['values-ru'], 'Transcription locales differ')
     used = set()
     for path in (ROOT / package).glob('*.java'):
         used.update(re.findall(r'R\.string\.(LocalTranscription\w+)', path.read_text()))

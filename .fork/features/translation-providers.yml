@@ -103,6 +103,7 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert3.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateButton.java
   - TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
+  - TMessagesProj/src/main/tlgen/classes.tlgen
 hooks:
   - telegram-api-gradle-config
   - translation-alert2-provider-boundary
@@ -119,6 +120,7 @@ hooks:
   - translation-compose-menu
   - translation-selected-input
   - translation-article-action
+  - translation-providers-tlgen
 external_endpoints:
   - https://translate-pa.googleapis.com/v1/translate
   - https://translate.google.com/translate_a/single
@@ -142,9 +144,9 @@ dependencies:
   - feature: connection-ledger
   - feature: unigram-settings
 upstream_touch_budget:
-  max_files: 15
-  max_hunks: 273
-  max_added_lines: 1192
+  max_files: 16
+  max_hunks: 275
+  max_added_lines: 1194
 acceptance_tests:
   - id: translation-donor-regression
     kind: static

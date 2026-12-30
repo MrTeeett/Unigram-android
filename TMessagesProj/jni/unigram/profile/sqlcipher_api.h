@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../sqlite/sqlite3.h"
+#include "../../prebuild/include/sqlite/sqlite3.h"
 #include <jni.h>
 
 namespace unigram {
@@ -11,6 +11,15 @@ struct SqlCipherApi {
     decltype(&::sqlite3_bind_double) api_sqlite3_bind_double = nullptr;
     decltype(&::sqlite3_bind_int) api_sqlite3_bind_int = nullptr;
     decltype(&::sqlite3_bind_int64) api_sqlite3_bind_int64 = nullptr;
+    decltype(&::sqlite3_busy_handler) api_sqlite3_busy_handler = nullptr;
+    decltype(&::sqlite3_db_config) api_sqlite3_db_config = nullptr;
+    decltype(&::sqlite3_db_mutex) api_sqlite3_db_mutex = nullptr;
+    decltype(&::sqlite3_extended_errcode) api_sqlite3_extended_errcode = nullptr;
+    decltype(&::sqlite3_interrupt) api_sqlite3_interrupt = nullptr;
+    decltype(&::sqlite3_mutex_leave) api_sqlite3_mutex_leave = nullptr;
+    decltype(&::sqlite3_mutex_try) api_sqlite3_mutex_try = nullptr;
+    decltype(&::sqlite3_sleep) api_sqlite3_sleep = nullptr;
+    decltype(&::sqlite3_txn_state) api_sqlite3_txn_state = nullptr;
     decltype(&::sqlite3_bind_null) api_sqlite3_bind_null = nullptr;
     decltype(&::sqlite3_bind_text) api_sqlite3_bind_text = nullptr;
     decltype(&::sqlite3_close) api_sqlite3_close = nullptr;
@@ -50,6 +59,15 @@ bool RegisterProfile(JNIEnv *env);
 #define sqlite3_bind_double unigram::profile::SqlCipher().api_sqlite3_bind_double
 #define sqlite3_bind_int unigram::profile::SqlCipher().api_sqlite3_bind_int
 #define sqlite3_bind_int64 unigram::profile::SqlCipher().api_sqlite3_bind_int64
+#define sqlite3_busy_handler unigram::profile::SqlCipher().api_sqlite3_busy_handler
+#define sqlite3_db_config unigram::profile::SqlCipher().api_sqlite3_db_config
+#define sqlite3_db_mutex unigram::profile::SqlCipher().api_sqlite3_db_mutex
+#define sqlite3_extended_errcode unigram::profile::SqlCipher().api_sqlite3_extended_errcode
+#define sqlite3_interrupt unigram::profile::SqlCipher().api_sqlite3_interrupt
+#define sqlite3_mutex_leave unigram::profile::SqlCipher().api_sqlite3_mutex_leave
+#define sqlite3_mutex_try unigram::profile::SqlCipher().api_sqlite3_mutex_try
+#define sqlite3_sleep unigram::profile::SqlCipher().api_sqlite3_sleep
+#define sqlite3_txn_state unigram::profile::SqlCipher().api_sqlite3_txn_state
 #define sqlite3_bind_null unigram::profile::SqlCipher().api_sqlite3_bind_null
 #define sqlite3_bind_text unigram::profile::SqlCipher().api_sqlite3_bind_text
 #define sqlite3_close unigram::profile::SqlCipher().api_sqlite3_close

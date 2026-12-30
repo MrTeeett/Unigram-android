@@ -6,7 +6,7 @@ import android.view.View;
 
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 
 public final class UnigramPresence {
@@ -23,10 +23,10 @@ public final class UnigramPresence {
         return 0;
     }
 
-    public static int dialogColor(TLRPC.User user, int account, Theme.ResourcesProvider theme) {
+    public static int dialogColor(TLGen_User user, int account, Theme.ResourcesProvider theme) {
         if (user == null || user.self || user.bot || MessagesController.isSupportUser(user)) return 0;
         MessagesController controller = MessagesController.getInstance(account);
-        TLRPC.User current = controller.getUser(user.id);
+        TLGen_User current = controller.getUser(user.id);
         if (current != null) user = current;
         if (user.status == null) return 0;
         return colorForStatus(user.status.expires,
@@ -36,7 +36,7 @@ public final class UnigramPresence {
                 UnigramChatSettings.boolForDisplay("ShowOnlineStatus"));
     }
 
-    public static int avatarColor(TLRPC.User user, int account, Theme.ResourcesProvider theme) {
+    public static int avatarColor(TLGen_User user, int account, Theme.ResourcesProvider theme) {
         return UnigramChatSettings.boolForDisplay("ShowOnlineStatus") ? dialogColor(user, account, theme) : 0;
     }
 

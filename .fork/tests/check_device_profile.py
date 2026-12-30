@@ -112,9 +112,10 @@ require("Arrays.equals(state, READY_V4)) { ready = true; privateFileMigration = 
 
 # Config is a shared native store, not just tgnet.dat. Check both producers and
 # their int32 filename range against the allowlist that caused the startup crash.
-datacenter = read(NATIVE + "tgnet/Datacenter.cpp")
+engine = read(NATIVE + "tgnet/ConnectionsManagerEngine.cpp")
 require('new Config(instanceNum, "tgnet.dat")' in native_connection
-        and '"dc" + to_string_int32(datacenterId) + "conf.dat"' in datacenter,
+        and 'new Config(instanceNum, "tgnet_engine.dat")' in engine
+        and 'name.equals("tgnet_engine.dat")' in profile and 'name.equals("tgnet.dat")' in profile,
         "Revisit the protected config allowlist when native config producers change")
 pattern = re.search(r'DATACENTER_CONFIG = Pattern.compile\(("[^"\n]+")\)', profile)
 require(pattern is not None, "Datacenter config allowlist is missing")

@@ -71,12 +71,14 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/messenger/secretmedia/EncryptedFileInputStream.java
   - TMessagesProj/src/main/java/org/telegram/messenger/secretmedia/EncryptedFileDataSource.java
   - TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
-  - TMessagesProj/src/main/java/org/telegram/ui/ActionBar/EmojiThemes.java
   - TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
   - TMessagesProj/src/main/java/org/telegram/ui/Cells/ThemesHorizontalListCell.java
   - TMessagesProj/src/main/java/org/telegram/ui/ChannelColorActivity.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java
   - TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+  - TMessagesProj/src/main/java/org/telegram/ui/NewsTranslator.java
+  - TMessagesProj/src/main/java/org/telegram/utils/wallpaper/WallpaperFiles.java
+  - TMessagesProj/src/main/java/org/telegram/utils/wallpaper/WallpaperImageStore.java
 hooks:
   - telegram-api-gradle-config
   - unigram-local-transcription-cmakelists-txt
@@ -108,19 +110,21 @@ hooks:
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-secretmedia-encryptedfileinputstream-java
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-messenger-secretmedia-encryptedfiledatasource-java
   - unigram-general-ui-actionbar-theme
-  - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-actionbar-emojithemes-java
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-themepreviewactivity-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-themeshorizontallistcell-java
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-channelcoloractivity-java
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-components-chatthemebottomsheet-java
   - unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-themeactivity-java
+  - device-profile-news-translator
+  - device-profile-wallpaper-files
+  - device-profile-wallpaper-images
 external_endpoints: []
 dependencies:
   - secret-storage
 upstream_touch_budget:
-  max_files: 36
-  max_hunks: 312
-  max_added_lines: 854
+  max_files: 39
+  max_hunks: 322
+  max_added_lines: 892
 acceptance_tests:
   - id: device-profile-private-paths
     kind: command

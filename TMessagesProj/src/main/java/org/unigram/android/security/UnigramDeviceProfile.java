@@ -257,6 +257,7 @@ public final class UnigramDeviceProfile {
         final java.util.Set<String> configs = new java.util.HashSet<>();
         for (File file : files) {
             if (file.isDirectory() && (file.getName().startsWith("account")
+                    || file.getName().equals("wallpaper")
                     || file.getName().startsWith("recover_database_"))) {
                 migrateFiles(file);
             } else if (configName(file.getName()) != null) {
@@ -450,7 +451,7 @@ public final class UnigramDeviceProfile {
 
     private static String configName(String name) {
         if (name.endsWith(".bak")) name = name.substring(0, name.length() - 4);
-        return name.equals("tgnet.dat") || isDatacenterConfig(name) ? name : null;
+        return name.equals("tgnet.dat") || name.equals("tgnet_engine.dat") || isDatacenterConfig(name) ? name : null;
     }
 
     private static boolean hasProtectedFiles(File directory) throws IOException {
@@ -480,6 +481,7 @@ public final class UnigramDeviceProfile {
             final String candidate = name.endsWith(".new")
                     ? name.substring(0, name.length() - 4) : name;
             if (file.isDirectory() && (file.getName().startsWith("account")
+                    || file.getName().equals("wallpaper")
                     || file.getName().startsWith("recover_database_"))) {
                 if (hasProtectedFiles(file, root)) return true;
             } else if (configName(candidate) != null || UnigramProfileFiles.isPrivate(new File(directory, candidate), root)) {

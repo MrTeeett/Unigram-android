@@ -5,6 +5,7 @@ import org.json.JSONObject;
 import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +15,7 @@ import java.util.Comparator;
 public final class UnigramHistoryTransfer {
     public static final int PART_BYTES = 768 * 1024;
 
-    public static String peer(TLRPC.Peer value) {
+    public static String peer(TLGen_Peer value) {
         if (value == null) throw new IllegalArgumentException("Missing history peer");
         return value.user_id > 0 ? "user:" + value.user_id
                 : value.chat_id > 0 ? "chat:" + value.chat_id
@@ -76,8 +77,8 @@ public final class UnigramHistoryTransfer {
             if (message == null || !peer.equals(chatPeer(entry.dialogId, message))) throw new IllegalArgumentException("Invalid history message");
             // Android caches incoming DM peer_id as the recipient on some paths;
             // Desktop network histories address the actual conversation peer.
-            TLRPC.Peer conversation = entry.dialogId > 0 ? new TLRPC.TL_peerUser()
-                    : message.peer_id.channel_id > 0 ? new TLRPC.TL_peerChannel() : new TLRPC.TL_peerChat();
+            TLGen_Peer conversation = entry.dialogId > 0 ? new TLGen_Peer_peerUser()
+                    : message.peer_id.channel_id > 0 ? new TLGen_Peer_peerChannel() : new TLGen_Peer_peerChat();
             if (entry.dialogId > 0) conversation.user_id = entry.dialogId;
             else if (message.peer_id.channel_id > 0) conversation.channel_id = -entry.dialogId;
             else conversation.chat_id = -entry.dialogId;

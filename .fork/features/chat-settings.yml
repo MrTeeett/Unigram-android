@@ -76,7 +76,6 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/ui/Components/FloatingDebug/FloatingDebugView.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/GroupCallPip.java
-  - TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/EntityView.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/PasscodeView.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoFilterView.java
@@ -212,7 +211,6 @@ hooks:
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-floatingdebug-floatingdebugview-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-fragmentcontextview-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-groupcallpip-java
-  - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-instantcameraview-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-paint-views-entityview-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-passcodeview-java
   - unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-photofilterview-java

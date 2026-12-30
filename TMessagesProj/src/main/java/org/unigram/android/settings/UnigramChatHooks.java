@@ -11,6 +11,7 @@ import org.telegram.messenger.R;
 import java.util.ArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.telegram.tlgen.*;
 
 public final class UnigramChatHooks {
     private static final Pattern ZALGO = Pattern.compile("\\p{M}{4}");
@@ -22,7 +23,7 @@ public final class UnigramChatHooks {
     private static final android.graphics.Path ONLINE_CLIP = new android.graphics.Path();
 
     public static void drawAvatar(android.graphics.Canvas canvas, org.telegram.messenger.ImageReceiver image,
-            org.telegram.tgnet.TLRPC.User user, int account, org.telegram.ui.ActionBar.Theme.ResourcesProvider theme) {
+            TLGen_User user, int account, org.telegram.ui.ActionBar.Theme.ResourcesProvider theme) {
         int color = UnigramPresence.avatarColor(user, account, theme);
         if (color == 0) {
             image.draw(canvas);

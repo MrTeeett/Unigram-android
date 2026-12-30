@@ -189,19 +189,21 @@ public final class EncryptionBoundaryTest {
                     "old marker is preserved without creating a new key");
             Files.delete(old.toPath());
         }
-        File config = new File(context.getFilesDir(), "tgnet.dat");
-        byte[] oldRecord = {'N', 'X', 'P', 'F', 0, 0, 0, 2};
-        Files.write(config.toPath(), oldRecord);
-        java.lang.reflect.Method probe = UnigramDeviceProfile.class.getDeclaredMethod("hasProtectedFiles", File.class);
-        probe.setAccessible(true);
-        try {
-            probe.invoke(null, context.getFilesDir());
-            throw new AssertionError("old ciphertext without a key marker must not become plaintext");
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            check(e.getCause() instanceof UnigramDeviceProfile.LockedException, "old ciphertext fails closed");
+        for (String configName : new String[] {"tgnet.dat", "tgnet_engine.dat"}) {
+            File config = new File(context.getFilesDir(), configName);
+            byte[] oldRecord = {'N', 'X', 'P', 'F', 0, 0, 0, 2};
+            Files.write(config.toPath(), oldRecord);
+            java.lang.reflect.Method probe = UnigramDeviceProfile.class.getDeclaredMethod("hasProtectedFiles", File.class);
+            probe.setAccessible(true);
+            try {
+                probe.invoke(null, context.getFilesDir());
+                throw new AssertionError("old ciphertext without a key marker must not become plaintext");
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                check(e.getCause() instanceof UnigramDeviceProfile.LockedException, "old ciphertext fails closed");
+            }
+            check(Arrays.equals(Files.readAllBytes(config.toPath()), oldRecord), "old session ciphertext is unchanged");
+            Files.delete(config.toPath());
         }
-        check(Arrays.equals(Files.readAllBytes(config.toPath()), oldRecord), "old session ciphertext is unchanged");
-        Files.delete(config.toPath());
         guard.invoke(null, context);
     }
 

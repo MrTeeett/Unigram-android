@@ -6,6 +6,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ChatActivity;
 
@@ -66,7 +67,7 @@ public final class UnigramDeleteOwnMessages {
 
     private void search() {
         if (!active()) return;
-        TLRPC.TL_messages_search request = new TLRPC.TL_messages_search();
+        TLMethod_messages_search request = new TLMethod_messages_search();
         request.peer = chat.getMessagesController().getInputPeer(dialog);
         request.from_id = chat.getMessagesController().getInputPeer(owner);
         request.flags |= 1;
@@ -75,18 +76,18 @@ public final class UnigramDeleteOwnMessages {
             request.top_msg_id = topic;
         }
         request.q = "";
-        request.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        request.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         request.limit = 100;
         request.offset_id = offset;
         request.max_date = cutoff;
         requestId = chat.getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             requestId = 0;
             if (!active()) return;
-            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+            if (error != null || !(response instanceof TLGen_messages_Messages)) {
                 finish(false);
                 return;
             }
-            TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
+            TLGen_messages_Messages result = (TLGen_messages_Messages) response;
             chat.getMessagesController().putUsers(result.users, false);
             chat.getMessagesController().putChats(result.chats, false);
             if (result.messages.isEmpty()) {
@@ -119,16 +120,16 @@ public final class UnigramDeleteOwnMessages {
     }
 
     private void delete(ArrayList<Integer> ids) {
-        TLObject request;
-        TLRPC.Chat peer = chat.getMessagesController().getChat(-dialog);
+        org.telegram.tgnet.TLMethod<?> request;
+        TLGen_Chat peer = chat.getMessagesController().getChat(-dialog);
         boolean channel = ChatObject.isChannel(peer);
         if (channel) {
-            TLRPC.TL_channels_deleteMessages delete = new TLRPC.TL_channels_deleteMessages();
+            TLMethod_channels_deleteMessages delete = new TLMethod_channels_deleteMessages();
             delete.channel = chat.getMessagesController().getInputChannel(-dialog);
             delete.id = ids;
             request = delete;
         } else {
-            TLRPC.TL_messages_deleteMessages delete = new TLRPC.TL_messages_deleteMessages();
+            TLMethod_messages_deleteMessages delete = new TLMethod_messages_deleteMessages();
             delete.id = ids;
             delete.revoke = true;
             request = delete;
@@ -136,20 +137,20 @@ public final class UnigramDeleteOwnMessages {
         long peerId = dialog;
         requestId = chat.getConnectionsManager().sendRequest(request, (response, error) -> {
             if (!UnigramMessageHistory.active(chat.getCurrentAccount(), owner, epoch)) return;
-            if (error == null && response instanceof TLRPC.TL_messages_affectedMessages) {
-                TLRPC.TL_messages_affectedMessages result = (TLRPC.TL_messages_affectedMessages) response;
+            if (error == null && response instanceof TLGen_messages_AffectedMessages) {
+                TLGen_messages_AffectedMessages result = (TLGen_messages_AffectedMessages) response;
                 chat.getMessagesController().unigramApplyDeletionResult(peerId, result);
             }
             AndroidUtilities.runOnUIThread(() -> {
                 requestId = 0;
                 if (!UnigramMessageHistory.active(chat.getCurrentAccount(), owner, epoch)) return;
-                if (error == null && response instanceof TLRPC.TL_messages_affectedMessages) {
+                if (error == null && response instanceof TLGen_messages_AffectedMessages) {
                     chat.getMessagesController().deleteMessages(ids, null, null, peerId,
                             peerId == originalDialog ? topic : 0, true, 0, true);
                     deleted += ids.size();
                 }
                 if (!active()) return;
-                if (error != null || !(response instanceof TLRPC.TL_messages_affectedMessages)) finish(false);
+                if (error != null || !(response instanceof TLGen_messages_AffectedMessages)) finish(false);
                 else {
                     progress.setMessage(UnigramHistoryActivity.label("Удалено: ", "Deleted: ") + deleted);
                     search();

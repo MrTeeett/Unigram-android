@@ -3,9 +3,11 @@
 import hashlib
 import itertools
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 
 
@@ -280,11 +282,11 @@ class ForkMetadataTests(unittest.TestCase):
             upstream["canonical_url"],
         )
         self.assertEqual(
-            "3de37c8cfb039452be7398909461da6288babf15",
+            "6121048fa20114a8a44534ffad0758a5587be63d",
             upstream["integrated"]["commit"],
         )
-        self.assertEqual("13.1.1", upstream["integrated"]["version"])
-        self.assertEqual(7237, upstream["integrated"]["version_code"])
+        self.assertEqual("13.5.0", upstream["integrated"]["version"])
+        self.assertEqual(7494, upstream["integrated"]["version_code"])
 
     def test_namespace_is_explicitly_branded(self):
         feature = (ROOT / ".fork/features/unigram-foundation.yml").read_text(
@@ -299,26 +301,28 @@ class ForkMetadataTests(unittest.TestCase):
         application_id = re.search(r"(?m)^APP_PACKAGE=(.+)$", properties).group(1)
         self.assertIn("`" + application_id + "`", readme)
 
+    def test_login_errors_cover_initial_and_repeated_code_requests(self):
+        alerts = (ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java").read_text()
+        self.assertIn("request instanceof TLMethod_auth_sendCode || request instanceof TLMethod_auth_resendCode", alerts)
+
     def test_every_upstream_owned_touch_is_registered(self):
         hooks = (ROOT / ".fork/hooks.yml").read_text(encoding="utf-8")
         registered_paths = set(re.findall(r"(?m)^    path: (.+)$", hooks))
         self.assertTrue(registered_paths)
 
         baseline = load_json(ROOT / ".fork/upstream.json")["integrated"]["commit"]
-        changed = subprocess.run(
-            ["git", "diff", "--name-only", baseline],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.splitlines()
-        untracked = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.splitlines()
+        # Compare the worktree to upstream even while a vendored directory is becoming a submodule.
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "baseline.index"))
+
+            def baseline_git(*args):
+                return subprocess.run(
+                    ["git", *args], cwd=ROOT, env=env, check=True, capture_output=True, text=True,
+                ).stdout.splitlines()
+
+            baseline_git("read-tree", baseline)
+            changed = baseline_git("diff", "--name-only", baseline)
+            untracked = baseline_git("ls-files", "--others", "--exclude-standard")
 
         declared_owned = set()
         for feature in (ROOT / ".fork/features").glob("*.yml"):

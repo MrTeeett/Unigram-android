@@ -9,6 +9,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.unigram.android.translation.donor.NaConfig;
 import java.util.ArrayList;
 
@@ -244,14 +245,15 @@ public static String getMessagePlainText(MessageObject messageObject, MessageObj
             return null;
         }
         if (messageObject.isPoll()) {
-            TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
+            TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
             StringBuilder pollText = new StringBuilder(poll.question.text).append("\n");
             for (TLRPC.PollAnswer answer : poll.answers) {
                 pollText.append("\n\uD83D\uDD18 ");
                 pollText.append(answer.text.text);
             }
             return pollText.toString();
-        } else if (!TextUtils.isEmpty(messageObject.getVoiceTranscription())) {
+        } else if (!messageObject.messageOwner.voiceTranscriptionLocal
+                && !TextUtils.isEmpty(messageObject.getVoiceTranscription())) {
             return messageObject.messageOwner.voiceTranscription;
         }
         return messageObject.messageOwner.message;

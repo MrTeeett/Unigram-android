@@ -126,24 +126,21 @@ class NetworkDecisionLedgerTests(unittest.TestCase):
         self.assertEqual(1, push.count(attempt))
         self.assertIn("boolean sendStatAllowed = false;", push)
         self.assertLess(push.index("sendStat = false;"), push.index(attempt))
-        self.assertLess(push.index(attempt), push.index("new TLRPC.TL_help_saveAppLog()"))
+        self.assertLess(push.index(attempt), push.index("new TLMethod_help_saveAppLog()"))
         self.assertLess(push.index("sendStatAllowed = false;", push.index(attempt)),
-                        push.index("new TLRPC.TL_help_saveAppLog()"))
+                        push.index("new TLMethod_help_saveAppLog()"))
         self.assertIn("registerForPush(pushType, token)", push)
 
         metrics = read(METRICS)
-        self.assertEqual(1, metrics.count(attempt))
-        self.assertEqual(3, metrics.count(pure))
-        for declaration, following in (
-                ("public void finish()", "pendingMetrics.add("),
-                ("private void processCurrentFrame()", "watchers.put("),
-                ("protected void onAttachedToWindow()", "addOnPreDrawListener")):
-            method = body(metrics, declaration)
-            self.assertIn(pure, method)
-            self.assertLess(method.index(pure), method.index(following))
-        flush = body(metrics, "private void flushImpl()")
-        self.assertLess(flush.index("if (!pendingMetrics.isEmpty())"), flush.index(attempt))
-        self.assertLess(flush.index(attempt), flush.index("new TLRPC.TL_messages_reportReadMetrics()"))
+        self.assertNotIn(attempt, metrics)
+        self.assertLess(metrics.index(pure), metrics.index("new FeedReports.Reads("))
+        reports = read(JAVA / "org/telegram/messenger/FeedReports.java")
+        self.assertEqual(2, reports.count(attempt))
+        flush = body(reports, "private void flush()")
+        self.assertLess(flush.index("!metricsAllowed()"), flush.index(attempt))
+        self.assertLess(flush.index(attempt), flush.index("new TLMethod_messages_reportReadMetrics()"))
+        send = body(reports, "public Runnable send(List<FeedTelemetry.Event>")
+        self.assertLess(send.index(attempt), send.index("new TLMethod_messages_reportFeedEvents()"))
 
 
 class NetworkDecisionLedgerMetadataTests(unittest.TestCase):

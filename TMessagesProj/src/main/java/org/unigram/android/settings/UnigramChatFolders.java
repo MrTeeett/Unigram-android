@@ -10,6 +10,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.messenger.support.LongSparseIntArray;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public final class UnigramChatFolders {
     private static final Map<Integer, Projection> VIEWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final class Projection {
         String scope;
-        ArrayList<TLRPC.Dialog> source, result;
+        ArrayList<TLGen_Dialog> source, result;
         int size;
         LongSparseIntArray ranks;
     }
@@ -111,7 +112,7 @@ public final class UnigramChatFolders {
                 if (!set(account, "FolderOrder", UnigramLocalFolders.order(order), false)) return false;
                 for (int folder = 0; folder <= 1; folder++) {
                     ArrayList<String> pins = new ArrayList<>();
-                    for (TLRPC.Dialog dialog : controller.getDialogs(folder)) if (dialog.pinned) pins.add(peer(account, dialog.id));
+                    for (TLGen_Dialog dialog : controller.getDialogs(folder)) if (dialog.pinned) pins.add(peer(account, dialog.id));
                     if (!set(account, folder == 0 ? "FolderPins" : "ArchivePins", UnigramLocalFolders.pins(pins), false)) return false;
                 }
             }
@@ -135,7 +136,7 @@ public final class UnigramChatFolders {
         if (DialogObject.isEncryptedDialog(id)) return "s" + DialogObject.getEncryptedChatId(id);
         if (DialogObject.isFolderDialogId(id)) return "a1";
         if (id > 0) return "u" + id;
-        TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-id);
+        TLGen_Chat chat = MessagesController.getInstance(account).getChat(-id);
         if (chat == null) throw new IllegalArgumentException("Chat metadata not loaded");
         return (ChatObject.isChannel(chat) ? "c" : "g") + (-id);
     }
@@ -246,7 +247,7 @@ public final class UnigramChatFolders {
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogFiltersUpdated);
         } catch (IOException | RuntimeException unavailable) { }
     }
-    public static boolean pinned(int account, TLRPC.Dialog dialog) {
+    public static boolean pinned(int account, TLGen_Dialog dialog) {
         if (!enabled(account)) return dialog.pinned;
         try {
             int folder = dialog.folder_id == 1 ? 1 : 0;
@@ -255,7 +256,7 @@ public final class UnigramChatFolders {
             return view != null && view.ranks.indexOfKey(dialog.id) >= 0;
         } catch (RuntimeException unavailable) { return false; }
     }
-    public static ArrayList<TLRPC.Dialog> project(int account, int folder, ArrayList<TLRPC.Dialog> dialogs) {
+    public static ArrayList<TLGen_Dialog> project(int account, int folder, ArrayList<TLGen_Dialog> dialogs) {
         if (!enabled(account) || folder > 1) return dialogs;
         try {
             String scope = scope(UnigramSettingsTransfer.account(account));
@@ -264,9 +265,9 @@ public final class UnigramChatFolders {
             ArrayList<String> pins = UnigramLocalFolders.pins(state(account, folder == 1 ? "ArchivePins" : "FolderPins"));
             LongSparseIntArray ranks = new LongSparseIntArray();
             for (int i = 0; i < pins.size(); i++) ranks.put(dialog(pins.get(i)), i);
-            ArrayList<TLRPC.Dialog> result = new ArrayList<>(dialogs);
+            ArrayList<TLGen_Dialog> result = new ArrayList<>(dialogs);
             result.sort((a, b) -> {
-                if ((a instanceof TLRPC.TL_dialogFolder) != (b instanceof TLRPC.TL_dialogFolder)) return a instanceof TLRPC.TL_dialogFolder ? -1 : 1;
+                if ((a instanceof TLGen_Dialog_dialogFolder) != (b instanceof TLGen_Dialog_dialogFolder)) return a instanceof TLGen_Dialog_dialogFolder ? -1 : 1;
                 int rank = Integer.compare(ranks.get(a.id, Integer.MAX_VALUE), ranks.get(b.id, Integer.MAX_VALUE));
                 if (rank != 0) return rank;
                 int unread = UnigramGeneralHooks.compareUnread(a, b);
@@ -282,7 +283,7 @@ public final class UnigramChatFolders {
         } catch (IOException | RuntimeException unavailable) { return dialogs; }
     }
     public static boolean pin(int account, long id, boolean pin) {
-        TLRPC.Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(id);
+        TLGen_Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(id);
         if (dialog == null) return false;
         try {
             String key = dialog.folder_id == 1 ? "ArchivePins" : "FolderPins", peer = peer(account, id);

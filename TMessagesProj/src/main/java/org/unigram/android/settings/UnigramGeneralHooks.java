@@ -14,6 +14,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.VideoPlayer;
 
 import java.util.ArrayList;
@@ -28,7 +29,7 @@ public final class UnigramGeneralHooks {
                 UnigramGeneralSettings.bool("Win32ExecutableFiles"), UnigramGeneralSettings.bool("ArchiveFiles"));
     }
 
-    public static int compareUnread(TLRPC.Dialog first, TLRPC.Dialog second) {
+    public static int compareUnread(TLGen_Dialog first, TLGen_Dialog second) {
         if (!UnigramGeneralSettings.boolForDisplay("SortByUnread")) return 0;
         boolean firstUnread = first.unread_mark || first.unread_count > 0;
         boolean secondUnread = second.unread_mark || second.unread_count > 0;
@@ -53,7 +54,7 @@ public final class UnigramGeneralHooks {
     public static CharSequence dialogTitle(int account, CharSequence folder, CharSequence fallback) {
         if (UnigramGeneralSettings.boolForDisplay("FolderNameAsTitle") && folder != null && folder.length() > 0) return folder;
         if (UnigramGeneralSettings.boolForDisplay("CustomTitleUserName")) {
-            TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+            TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
             if (user != null) return UserObject.getUserName(user);
         }
         String custom = UnigramGeneralSettings.textForDisplay("CustomTitle");
@@ -65,10 +66,10 @@ public final class UnigramGeneralHooks {
         long id = userId != 0 ? userId : chatId;
         int dc = 0;
         if (userId != 0) {
-            TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+            TLGen_User user = MessagesController.getInstance(account).getUser(userId);
             if (user != null && user.photo != null) dc = user.photo.dc_id;
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(chatId);
+            TLGen_Chat chat = MessagesController.getInstance(account).getChat(chatId);
             if (chat != null && chat.photo != null) dc = chat.photo.dc_id;
             if (UnigramGeneralSettings.integerForDisplay("IdDcType") == 2) {
                 id = ChatObject.isChannel(chat) ? -1_000_000_000_000L - chatId : -chatId;
@@ -98,12 +99,12 @@ public final class UnigramGeneralHooks {
         int currentAccount = message.currentAccount;
 
         if (DialogObject.isUserDialog(peerId)) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(peerId);
             if (user != null) {
                 chatName = UserObject.getUserName(user);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-peerId);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-peerId);
             if (chat != null) {
                 chatName = chat.title;
             }

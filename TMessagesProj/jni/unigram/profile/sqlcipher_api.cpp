@@ -131,6 +131,15 @@ SqlCipherApi &SqlCipher() {
         result.api_sqlite3_bind_double = reinterpret_cast<decltype(result.api_sqlite3_bind_double)>(dlsym(library, "sqlite3_bind_double"));
         result.api_sqlite3_bind_int = reinterpret_cast<decltype(result.api_sqlite3_bind_int)>(dlsym(library, "sqlite3_bind_int"));
         result.api_sqlite3_bind_int64 = reinterpret_cast<decltype(result.api_sqlite3_bind_int64)>(dlsym(library, "sqlite3_bind_int64"));
+        result.api_sqlite3_busy_handler = reinterpret_cast<decltype(result.api_sqlite3_busy_handler)>(dlsym(library, "sqlite3_busy_handler"));
+        result.api_sqlite3_db_config = reinterpret_cast<decltype(result.api_sqlite3_db_config)>(dlsym(library, "sqlite3_db_config"));
+        result.api_sqlite3_db_mutex = reinterpret_cast<decltype(result.api_sqlite3_db_mutex)>(dlsym(library, "sqlite3_db_mutex"));
+        result.api_sqlite3_extended_errcode = reinterpret_cast<decltype(result.api_sqlite3_extended_errcode)>(dlsym(library, "sqlite3_extended_errcode"));
+        result.api_sqlite3_interrupt = reinterpret_cast<decltype(result.api_sqlite3_interrupt)>(dlsym(library, "sqlite3_interrupt"));
+        result.api_sqlite3_mutex_leave = reinterpret_cast<decltype(result.api_sqlite3_mutex_leave)>(dlsym(library, "sqlite3_mutex_leave"));
+        result.api_sqlite3_mutex_try = reinterpret_cast<decltype(result.api_sqlite3_mutex_try)>(dlsym(library, "sqlite3_mutex_try"));
+        result.api_sqlite3_sleep = reinterpret_cast<decltype(result.api_sqlite3_sleep)>(dlsym(library, "sqlite3_sleep"));
+        result.api_sqlite3_txn_state = reinterpret_cast<decltype(result.api_sqlite3_txn_state)>(dlsym(library, "sqlite3_txn_state"));
         result.api_sqlite3_bind_null = reinterpret_cast<decltype(result.api_sqlite3_bind_null)>(dlsym(library, "sqlite3_bind_null"));
         result.api_sqlite3_bind_text = reinterpret_cast<decltype(result.api_sqlite3_bind_text)>(dlsym(library, "sqlite3_bind_text"));
         result.api_sqlite3_close = reinterpret_cast<decltype(result.api_sqlite3_close)>(dlsym(library, "sqlite3_close"));
@@ -161,6 +170,15 @@ SqlCipherApi &SqlCipher() {
                 && result.api_sqlite3_bind_double
                 && result.api_sqlite3_bind_int
                 && result.api_sqlite3_bind_int64
+                && result.api_sqlite3_busy_handler
+                && result.api_sqlite3_db_config
+                && result.api_sqlite3_db_mutex
+                && result.api_sqlite3_extended_errcode
+                && result.api_sqlite3_interrupt
+                && result.api_sqlite3_mutex_leave
+                && result.api_sqlite3_mutex_try
+                && result.api_sqlite3_sleep
+                && result.api_sqlite3_txn_state
                 && result.api_sqlite3_bind_null
                 && result.api_sqlite3_bind_text
                 && result.api_sqlite3_close
@@ -245,6 +263,7 @@ long OpenDatabase(JNIEnv *env, jstring fileName, jstring tempDir) {
         Error(env);
         return 0;
     }
+    api.api_sqlite3_db_config(handle, SQLITE_DBCONFIG_FP_DIGITS, 15, nullptr);
     return reinterpret_cast<long>(handle);
 }
 

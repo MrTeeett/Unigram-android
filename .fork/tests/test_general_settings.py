@@ -9,6 +9,14 @@ SETTINGS = JAVA / "org/unigram/android/settings"
 
 
 class GeneralSettingsTests(unittest.TestCase):
+    def test_huawei_build_only_uses_its_own_registration(self):
+        module = ROOT / "TMessagesProj_AppHuawei"
+        build = (module / "build.gradle").read_text()
+        self.assertIn("it.package_name == APP_PACKAGE", build)
+        self.assertIn("agc?.client?.package_name == APP_PACKAGE", build)
+        self.assertLess(build.index("if (hmsId)"), build.index("apply plugin: 'com.huawei.agconnect'"))
+        self.assertIn("appid=${hmsAppId}", (module / "src/main/AndroidManifest.xml").read_text())
+
     def test_unifiedpush_toolchain_supports_published_kotlin_metadata(self):
         build = (ROOT / "build.gradle").read_text()
         build_src = (ROOT / "buildSrc/build.gradle.kts").read_text()
@@ -18,26 +26,14 @@ class GeneralSettingsTests(unittest.TestCase):
         def version(pattern, source):
             return tuple(map(int, re.search(pattern, source).group(1).split(".")))
 
-        # Connector 3.3.3 publishes Kotlin 2.3 metadata. R8 support starts in
-        # AGP 8.13.2; buildSrc uses the JVM plugin instead of kotlin-dsl so its
-        # compiler version is not compared with Gradle's embedded Kotlin.
+        # AGP 9 supplies the Android Kotlin compiler. buildSrc uses Gradle's bundled Kotlin DSL.
         self.assertIn("org.unifiedpush.android:connector:3.3.3", library)
-        kotlin = version(r"kotlin-gradle-plugin:([\d.]+)", build)
         agp = version(r"com.android.tools.build:gradle:([\d.]+)", build)
-        self.assertGreaterEqual(kotlin, (2, 3, 0))
-        self.assertGreaterEqual(agp, (8, 13, 2))
-        self.assertEqual(kotlin, version(r'kotlin\("jvm"\) version "([\d.]+)"', build_src))
+        self.assertGreaterEqual(agp, (9, 5, 2))
         self.assertEqual(agp, version(r"com.android.tools.build:gradle:([\d.]+)", build_src))
-        self.assertIn("`java-gradle-plugin`", build_src)
-        self.assertNotIn("`kotlin-dsl`", build_src)
-        self.assertEqual(
-            kotlin,
-            version(r'kotlin\("plugin\.sam\.with\.receiver"\) version "([\d.]+)"', build_src),
-        )
-        self.assertIn('annotation("org.gradle.api.HasImplicitReceiver")', build_src)
-        self.assertNotIn("KOTLIN_1_9", build_src)
-        self.assertIn("KotlinVersion.KOTLIN_2_1", build_src)
-        self.assertGreaterEqual(version(r"gradle-([\d.]+)-bin", wrapper), (8, 13))
+        self.assertIn("`kotlin-dsl`", build_src)
+        self.assertNotIn("org.jetbrains.kotlin.android", (ROOT / ".fork/gradle/translation.gradle").read_text())
+        self.assertGreaterEqual(version(r"gradle-([\d.]+)-bin", wrapper), (9, 9))
         self.assertRegex(
             library,
             r"recaptcha:18\.7\.1'[\s\S]+exclude group: 'androidx\.security', module: 'security-crypto'",
@@ -120,7 +116,7 @@ class GeneralSettingsTests(unittest.TestCase):
         self.assertNotIn("ShowStickersRowToplevel", main)
         self.assertNotIn("new StickersActivity", main)
         self.assertIn('UnigramGeneralSettings.bool("ShowStickersRowToplevel")', nx)
-        self.assertIn("UnigramGeneralSettingsCell.Factory.button(STICKER_SETTINGS", nx)
+        self.assertIn("SettingCell.Factory.of(STICKER_SETTINGS", nx)
         self.assertIn("new StickersActivity(MediaDataController.TYPE_IMAGE, null)", nx)
 
     def test_download_guards_only_wrap_automatic_policy(self):

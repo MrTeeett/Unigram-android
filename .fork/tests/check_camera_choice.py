@@ -13,8 +13,7 @@ methods = "\n".join(block(source, source.index(signature)) for signature in (
     "public final void setNextCameraFront(boolean front)",
     "protected final boolean consumeNextCameraFront()",
 ))
-for name in ("InstantCameraView.java", "InstantCameraView2.java"):
-    assert "consumeNextCameraFront()" in (COMPONENTS / name).read_text(encoding="utf-8")
+assert "consumeNextCameraFront()" in (COMPONENTS / "InstantCameraView2.java").read_text(encoding="utf-8")
 
 harness = """
 public final class CameraChoiceTest {

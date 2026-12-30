@@ -14,7 +14,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tlgen.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.function.Consumer;
@@ -139,17 +139,17 @@ final class UnigramSyncPairing implements NotificationCenter.NotificationCenterD
 
     private static void send(int slot, String scope, String text, UnigramServerSync.Callback done) throws Exception {
         TLRPC.TL_messages_sendMessage send = new TLRPC.TL_messages_sendMessage();
-        send.peer = new TLRPC.TL_inputPeerSelf(); send.silent = true; send.no_webpage = true;
+        send.peer = new TLGen_InputPeer_inputPeerSelf(); send.silent = true; send.no_webpage = true;
         send.message = text;
         send.random_id = java.nio.ByteBuffer.wrap(UnigramSyncCrypto.random(8)).getLong();
         ConnectionsManager.getInstance(slot).sendRequest(send, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error != null || !(response instanceof TLRPC.Updates)) { done.complete(UnigramServerSync.ok("pairing_delivery_failed")); return; }
-            TLRPC.Updates updates = (TLRPC.Updates) response;
+            if (error != null || !(response instanceof TLGen_Updates)) { done.complete(UnigramServerSync.ok("pairing_delivery_failed")); return; }
+            TLGen_Updates updates = (TLGen_Updates) response;
             int id = 0;
-            if (updates instanceof TLRPC.TL_updateShortSentMessage) id = updates.id;
-            else for (TLRPC.Update update : updates.updates) {
-                if (update instanceof TL_update.TL_updateMessageID sent && sent.random_id == send.random_id) id = sent.id;
-                else if (update instanceof TL_update.TL_updateNewMessage added && send.message.equals(added.message.message)) id = added.message.id;
+            if (updates instanceof TLGen_Updates_updateShortSentMessage) id = updates.id;
+            else for (TLGen_Update update : updates.updates) {
+                if (update instanceof TLGen_Update_updateMessageID sent && sent.random_id == send.random_id) id = sent.id;
+                else if (update instanceof TLGen_Update_updateNewMessage added && send.message.equals(added.message.message)) id = added.message.id;
             }
             if (id > 0) remember(slot, scope, id, System.currentTimeMillis() / 1000 + LIFETIME / 1000);
             if (!sameAccount(slot, scope)) return;
@@ -161,13 +161,13 @@ final class UnigramSyncPairing implements NotificationCenter.NotificationCenterD
     private void fetch() {
         if (stopped || joining || request == null || historyRequest != 0 || ApplicationLoader.mainInterfacePaused) return;
         if (SystemClock.elapsedRealtime() >= deadline) { expiry.run(); return; }
-        TLRPC.TL_messages_getHistory query = new TLRPC.TL_messages_getHistory();
-        query.peer = new TLRPC.TL_inputPeerSelf(); query.limit = 16;
+        TLMethod_messages_getHistory query = new TLMethod_messages_getHistory();
+        query.peer = new TLGen_InputPeer_inputPeerSelf(); query.limit = 16;
         historyRequest = ConnectionsManager.getInstance(slot).sendRequest(query, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             historyRequest = 0;
             if (stopped || joining) return;
-            if (response instanceof TLRPC.messages_Messages) {
-                for (TLRPC.Message message : ((TLRPC.messages_Messages) response).messages) accept(message);
+            if (response instanceof TLGen_messages_Messages) {
+                for (TLRPC.Message message : ((TLGen_messages_Messages) response).messages) accept(message);
             }
         }));
     }
@@ -279,7 +279,7 @@ final class UnigramSyncPairing implements NotificationCenter.NotificationCenterD
             self = UserConfig.getInstance(slot).getClientUserId();
         } catch (Exception unavailable) { return; }
         ArrayList<Integer> ids = new ArrayList<>(); ids.add(id);
-        TLRPC.TL_messages_deleteMessages query = new TLRPC.TL_messages_deleteMessages();
+        TLMethod_messages_deleteMessages query = new TLMethod_messages_deleteMessages();
         query.id = ids; query.revoke = true;
         ConnectionsManager.getInstance(slot).sendRequest(query, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) return;

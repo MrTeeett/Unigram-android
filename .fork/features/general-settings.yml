@@ -481,6 +481,7 @@ owned_paths:
   - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramFolderIcon.java
   - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramGeneralSettingsCell.java
 integration_paths:
+  - TMessagesProj_AppHuawei/src/main/java/org/telegram/messenger/HuaweiMapsProvider.java
   - TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedTextView.java
   - TMessagesProj/build.gradle
   - TMessagesProj/src/main/AndroidManifest.xml
@@ -532,10 +533,10 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
   - TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
   - TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
-  - build.gradle
-  - buildSrc/build.gradle.kts
   - gradle/wrapper/gradle-wrapper.properties
+  - TMessagesProj/src/main/java/org/telegram/messenger/simbinding/SimBindActivity.java
 hooks:
+  - unigram-huawei-map-markers
   - unigram-animated-text-latest-request
   - unigram-general-frame-scheduler
   - unigram-general-messenger-androidutilities
@@ -585,12 +586,11 @@ hooks:
   - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-locationactivity-java
   - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-photoviewer-java
   - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-popupnotificationactivity-java
-  - unigram-general-build-toolchain
-  - unigram-general-buildsrc-toolchain
   - unigram-general-gradle-wrapper
   - unigram-general-tmessagesproj-src-main-java-org-telegram-messenger-googlelocationprovider-java
   - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-loginactivity-java
   - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-passportactivity-java
+  - general-settings-sim-bind
 external_endpoints:
   - https://1.1.1.1/dns-query
   - https://1.0.0.1/dns-query
@@ -609,9 +609,9 @@ external_endpoints:
 dependencies:
   - unigram-settings
 upstream_touch_budget:
-  max_files: 56
-  max_hunks: 812
-  max_added_lines: 2933
+  max_files: 58
+  max_hunks: 818
+  max_added_lines: 2939
 acceptance_tests:
   - id: animated-text-queue-regression
     kind: host-jvm

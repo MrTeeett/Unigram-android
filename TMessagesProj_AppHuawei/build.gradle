@@ -1,6 +1,16 @@
 apply plugin: 'com.android.application'
-apply plugin: 'com.huawei.agconnect'
 apply plugin: 'org.telegram.build-app-plugin'
+
+// The upstream HMS registration belongs to Telegram. Only activate a registration for this application.
+def agcFile = file('agconnect-services.json')
+def agc = agcFile.isFile() ? new groovy.json.JsonSlurper().parse(agcFile) : null
+def hmsClient = agc?.appInfos?.find { it.package_name == APP_PACKAGE }?.client
+if (hmsClient == null && agc?.client?.package_name == APP_PACKAGE) hmsClient = agc.client
+def hmsId = hmsClient?.app_id?.toString() ?: ''
+if (hmsId) {
+    if (!(hmsId ==~ /[0-9]+/)) throw new GradleException('Invalid HMS application ID')
+    apply plugin: 'com.huawei.agconnect'
+}
 
 repositories {
     mavenCentral()
@@ -30,23 +40,24 @@ dependencies {
 }
 
 android {
-    compileSdkVersion 36
+    compileSdk 36
     buildToolsVersion '36.0.0'
 
-    defaultConfig.applicationId = APP_PACKAGE
+    defaultConfig {
+        applicationId = APP_PACKAGE
+        manifestPlaceholders.hmsAppId = hmsId
+        buildConfigField 'String', 'HUAWEI_APP_ID', '"' + hmsId + '"'
+    }
 
-
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
+    lint {
+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
 
-        coreLibraryDesugaringEnabled = true
+        coreLibraryDesugaringEnabled true
     }
 
     androidResources {
@@ -70,7 +81,7 @@ android {
         }
     }
 
-    packagingOptions {
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }
@@ -82,9 +93,9 @@ android {
             jniDebuggable true
             signingConfig signingConfigs.debug
             minifyEnabled false
-            shrinkResources = false
-            multiDexEnabled = true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro', '../TMessagesProj/proguard-rules-beta.pro'
+            shrinkResources false
+            multiDexEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', 'proguard-rules.pro'
             ndk.debugSymbolLevel = 'FULL'
         }
         release {
@@ -92,9 +103,9 @@ android {
             jniDebuggable false
             signingConfig signingConfigs.release
             minifyEnabled true
-            shrinkResources = false
-            multiDexEnabled = true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'
+            shrinkResources false
+            multiDexEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', 'proguard-rules.pro'
             ndk.debugSymbolLevel = 'FULL'
         }
     }
@@ -107,7 +118,7 @@ android {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest.xml'
     }
 
-    flavorDimensions "minApi"
+    flavorDimensions = ["minApi"]
 
     productFlavors {
         afat {
@@ -120,35 +131,18 @@ android {
             sourceSets.release {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
             }
-            ext {
-                abiVersionCode = 9
-            }
         }
     }
 
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-
-            output.versionCodeOverride = defaultConfig.versionCode * 10 + variant.productFlavors.get(0).abiVersionCode
-        }
-    }
-
-    variantFilter { variant ->
-        def names = variant.flavors*.name
-        if (variant.buildType.name != "release" && !names.contains("afat")) {
-            setIgnore(true)
-        }
-    }
-
     defaultConfig {
-        minSdkVersion 23
-        targetSdkVersion 36
+        minSdk 23
+        targetSdk 36
         versionName APP_VERSION_NAME
-        ndkVersion = "27.2.12479018"
+        ndkVersion "27.2.12479018"
 
-        multiDexEnabled = true
+        multiDexEnabled true
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
@@ -156,19 +150,25 @@ android {
             cmake {
                 version '3.22.1'
                 arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
-                targets 'tmessages.49', 'twidget'
+                targets 'tmessages.49', 'twidget', 'unigram_whisper'
             }
         }
     }
 
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
     namespace = 'org.unigram.messenger.huawei'
 
-    lintOptions {
-        checkReleaseBuilds false
+    lint {
+        checkReleaseBuilds = false
     }
+}
+
+// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+telegramApp {
+    apkName = "Unigram.apk"
 }
 
 apply from: rootProject.file('.fork/gradle/google-services.gradle')

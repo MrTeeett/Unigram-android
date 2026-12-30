@@ -16,7 +16,7 @@ sdk = Path(os.environ['ANDROID_SDK_ROOT']) / 'platforms/android-35/android.jar'
 if not sdk.is_file():
     sdk = sorted((Path(os.environ['ANDROID_SDK_ROOT']) / 'platforms').glob('*/android.jar'))[-1]
 classes = ROOT / 'TMessagesProj/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes'
-kotlin = ROOT / 'TMessagesProj/build/tmp/kotlin-classes/debug'
+kotlin = ROOT / 'TMessagesProj/build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes'
 if not (classes / 'org/unigram/android/security/UnigramEncryptedMedia.class').is_file():
     raise SystemExit('Compile :TMessagesProj:compileDebugJavaWithJavac first')
 for relative in [
@@ -33,7 +33,7 @@ for relative in [
     compiled = (kotlin if source.suffix == '.kt' else classes) / Path(relative).with_suffix('.class')
     if not compiled.is_file() or compiled.stat().st_mtime_ns < source.stat().st_mtime_ns:
         raise SystemExit(f'Recompile stale production class: {relative}')
-dependencies = ROOT.parent / '.gradle-baseline/caches/modules-2/files-2.1'
+dependencies = Path(os.environ.get('GRADLE_USER_HOME', ROOT.parent / '.gradle-baseline')) / 'caches/modules-2/files-2.1'
 jars = []
 for group_name, artifact in [('com.squareup.okhttp3', 'okhttp'), ('com.squareup.okio', 'okio-jvm'),
                              ('org.jetbrains.kotlin', 'kotlin-stdlib')]:

@@ -193,7 +193,7 @@ hooks:
     purpose: Adapt Nagram preferences and preserve encrypted message history; upstream no longer creates device app logs here. Bind content-read requests to their chat and keep local unread state when ghost reads are blocked. Also resolve account-local Premium presentation and editor behavior.
     anchor: org.unigram.android.history.UnigramMessageHistory
     budget:
-      max_hunks: 37
+      max_hunks: 38
       max_added_lines: 163
     acceptance:
       - message-history-archive
@@ -379,8 +379,8 @@ hooks:
     purpose: Adapt Nagram general preferences at the existing native behavior boundary.
     anchor: UnigramGeneral
     budget:
-      max_hunks: 4
-      max_added_lines: 9
+      max_hunks: 5
+      max_added_lines: 11
     acceptance:
       - general-settings-static-regression
   - id: unigram-general-ui-profileactivity
@@ -409,8 +409,8 @@ hooks:
     purpose: Adapt Nagram general preferences at the existing native behavior boundary; add the single Unigram entry to Telegram's main settings list.
     anchor: UnigramSettingsActivity.addMainEntry
     budget:
-      max_hunks: 6
-      max_added_lines: 12
+      max_hunks: 7
+      max_added_lines: 16
     acceptance:
       - unigram-branding-assets
       - general-settings-static-regression
@@ -438,7 +438,7 @@ hooks:
       - telegram-api-credentials
     owner: android-foundation
     purpose: Display sendCode failures through the existing localized code-request error handler instead of silently returning to phone input.
-    anchor: request instanceof TLRPC.TL_auth_sendCode
+    anchor: request instanceof TLMethod_auth_sendCode
     budget:
       max_hunks: 5
       max_added_lines: 6
@@ -452,7 +452,7 @@ hooks:
     purpose: Use generated API credentials at existing Telegram authorization call sites.
     anchor: BuildConfig.APP_HASH
     budget:
-      max_hunks: 1
+      max_hunks: 2
       max_added_lines: 2
     acceptance:
       - telegram-api-build-config-generation
@@ -578,7 +578,7 @@ hooks:
     anchor: UnigramTelemetryCategory.PREMIUM_APP_LOG
     budget:
       max_hunks: 26
-      max_added_lines: 158
+      max_added_lines: 165
     acceptance:
       - optional-telemetry-static-regression
       - connection-ledger-static-regression
@@ -621,8 +621,8 @@ hooks:
     purpose: Route manual and automatic message translation through their separate provider boundaries while keeping story and photo translation on explicit Telegram MTProto semantics.
     anchor: UnigramDonorTranslator
     budget:
-      max_hunks: 55
-      max_added_lines: 383
+      max_hunks: 56
+      max_added_lines: 390
     acceptance:
       - translation-donor-regression
   - id: translation-chat-text-context-action
@@ -806,7 +806,7 @@ hooks:
     anchor: UnigramInputTranslation
     budget:
       max_hunks: 33
-      max_added_lines: 159
+      max_added_lines: 172
     acceptance:
       - translation-donor-regression
       - chat-settings-regression
@@ -919,8 +919,8 @@ hooks:
     purpose: Port the NagramX General setting at the native runtime boundary.
     anchor: UnigramGeneral
     budget:
-      max_hunks: 19
-      max_added_lines: 33
+      max_hunks: 22
+      max_added_lines: 36
     acceptance:
       - general-settings-static-regression
       - chat-settings-regression
@@ -948,7 +948,7 @@ hooks:
     purpose: Port the NagramX General setting at the native runtime boundary.
     anchor: UnigramGeneral
     budget:
-      max_hunks: 14
+      max_hunks: 15
       max_added_lines: 72
     acceptance:
       - general-settings-static-regression
@@ -1010,7 +1010,7 @@ hooks:
     anchor: isCentered
     budget:
       max_hunks: 49
-      max_added_lines: 171
+      max_added_lines: 172
     acceptance:
       - general-settings-static-regression
   - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-components-filtertabsview-java
@@ -1082,8 +1082,8 @@ hooks:
     purpose: Port the NagramX General setting at the native runtime boundary.
     anchor: UnigramGeneral
     budget:
-      max_hunks: 13
-      max_added_lines: 17
+      max_hunks: 15
+      max_added_lines: 20
     acceptance:
       - general-settings-static-regression
   - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-photoviewer-java
@@ -1115,40 +1115,13 @@ hooks:
       - device-profile-source
       - device-profile-runtime
       - general-settings-static-regression
-  - id: unigram-general-build-toolchain
-    path: build.gradle
-    features:
-      - build-diagnostics
-      - general-settings
-    owner: android-settings
-    purpose: Use a Kotlin compiler and Android toolchain compatible with UnifiedPush metadata. Correct inherited build warnings without disabling diagnostics.
-    anchor: kotlin-gradle-plugin:2.3.10
-    budget:
-      max_hunks: 5
-      max_added_lines: 10
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-      - general-settings-static-regression
-  - id: unigram-general-buildsrc-toolchain
-    path: buildSrc/build.gradle.kts
-    features:
-      - general-settings
-    owner: android-settings
-    purpose: Compile buildSrc with the same Kotlin and Android Gradle plugin versions.
-    anchor: kotlin("jvm") version "2.3.10"
-    budget:
-      max_hunks: 4
-      max_added_lines: 11
-    acceptance:
-      - general-settings-static-regression
   - id: unigram-general-gradle-wrapper
     path: gradle/wrapper/gradle-wrapper.properties
     features:
       - general-settings
     owner: android-settings
-    purpose: Use the Gradle version required by AGP 8.13.2 and verify its distribution.
-    anchor: gradle-8.13-bin.zip
+    purpose: Verify the Gradle wrapper distribution for AGP 9.5.2.
+    anchor: distributionSha256Sum=
     budget:
       max_hunks: 1
       max_added_lines: 2
@@ -1311,7 +1284,7 @@ hooks:
     anchor: UnigramHaptic.CellLayout
     budget:
       max_hunks: 1
-      max_added_lines: 1
+      max_added_lines: 7
     acceptance:
       - chat-settings-regression
   - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-cells-chatactioncell-java
@@ -1617,18 +1590,6 @@ hooks:
     budget:
       max_hunks: 4
       max_added_lines: 5
-    acceptance:
-      - chat-settings-regression
-  - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-instantcameraview-java
-    path: TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
-    features:
-      - chat-settings
-    owner: android-settings
-    purpose: Apply Chats preferences at the native UI or behavior boundary.
-    anchor: import org.unigram.android.settings.UnigramChatSettings;
-    budget:
-      max_hunks: 5
-      max_added_lines: 13
     acceptance:
       - chat-settings-regression
   - id: unigram-chats-tmessagesproj-src-main-java-org-telegram-ui-components-paint-views-entityview-java
@@ -2508,7 +2469,7 @@ hooks:
     anchor: import org.unigram.android.settings.UnigramChatSettings;
     budget:
       max_hunks: 3
-      max_added_lines: 4
+      max_added_lines: 8
     acceptance:
       - chat-settings-regression
   - id: unigram-chats-bulletin-haptics
@@ -2552,8 +2513,8 @@ hooks:
     purpose: Dispatch local transcription and cancellation before premium and cloud checks.
     anchor: UnigramLocalTranscription
     budget:
-      max_hunks: 4
-      max_added_lines: 12
+      max_hunks: 19
+      max_added_lines: 72
     acceptance:
       - local-transcription-static
       - local-transcription-runtime
@@ -2699,7 +2660,7 @@ hooks:
       - device-profile
     owner: android-security
     purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
-    anchor: minSdkVersion 23
+    anchor: unigram_whisper
     budget:
       max_hunks: 10
       max_added_lines: 17
@@ -2715,7 +2676,7 @@ hooks:
       - device-profile
     owner: android-security
     purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
-    anchor: minSdkVersion 23
+    anchor: unigram_whisper
     budget:
       max_hunks: 9
       max_added_lines: 12
@@ -2731,10 +2692,10 @@ hooks:
       - device-profile
     owner: android-security
     purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
-    anchor: minSdkVersion 23
+    anchor: unigram_whisper
     budget:
       max_hunks: 9
-      max_added_lines: 14
+      max_added_lines: 21
     acceptance:
       - build-diagnostics-source
       - build-diagnostics-runtime
@@ -2747,7 +2708,7 @@ hooks:
       - device-profile
     owner: android-security
     purpose: Route profile initialization and persistence through device-bound authenticated storage; preserve files on missing keys. Correct inherited build warnings without disabling diagnostics.
-    anchor: minSdkVersion 23
+    anchor: unigram_whisper
     budget:
       max_hunks: 9
       max_added_lines: 12
@@ -2756,45 +2717,6 @@ hooks:
       - build-diagnostics-runtime
       - device-profile-source
       - device-profile-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-modules-utility-source-jvm-android-cc
-    path: TMessagesProj/jni/voip/webrtc/modules/utility/source/jvm_android.cc
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: RTC_CHECK_EQ(jvm->AttachCurrentThread
-    budget:
-      max_hunks: 2
-      max_added_lines: 2
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-rtp-video-stream-receiver2-h
-    path: TMessagesProj/jni/voip/webrtc/video/rtp_video_stream_receiver2.h
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: video_coding::H265VpsSpsPpsTracker h265_tracker_
-    budget:
-      max_hunks: 1
-      max_added_lines: 1
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-voip-webrtc-video-video-source-sink-controller-cc
-    path: TMessagesProj/jni/voip/webrtc/video/video_source_sink_controller.cc
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: new source as %p
-    budget:
-      max_hunks: 2
-      max_added_lines: 2
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
   - id: unigram-build-diagnostics-tmessagesproj-jni-image-cpp
     path: TMessagesProj/jni/image.cpp
     features:
@@ -2831,58 +2753,6 @@ hooks:
     budget:
       max_hunks: 8
       max_added_lines: 17
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-connection-cpp
-    path: TMessagesProj/jni/tgnet/Connection.cpp
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: bool switchToNextPort = (reason
-    budget:
-      max_hunks: 4
-      max_added_lines: 4
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-connectionsocket-cpp
-    path: TMessagesProj/jni/tgnet/ConnectionSocket.cpp
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: if ((proxyAuthState == 0
-    budget:
-      max_hunks: 1
-      max_added_lines: 1
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-datacenter-cpp
-    path: TMessagesProj/jni/tgnet/Datacenter.cpp
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: (PFS_ENABLED && authKeyTemp == nullptr)
-    budget:
-      max_hunks: 4
-      max_added_lines: 4
-    acceptance:
-      - build-diagnostics-source
-      - build-diagnostics-runtime
-  - id: unigram-build-diagnostics-tmessagesproj-jni-tgnet-request-cpp
-    path: TMessagesProj/jni/tgnet/Request.cpp
-    features:
-      - build-diagnostics
-    owner: android-foundation
-    purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: return (!media &&
-    budget:
-      max_hunks: 1
-      max_added_lines: 1
     acceptance:
       - build-diagnostics-source
       - build-diagnostics-runtime
@@ -2944,7 +2814,7 @@ hooks:
       - build-diagnostics
     owner: android-foundation
     purpose: Correct inherited Android build warnings while preserving runtime contracts and diagnostic checks.
-    anchor: sourceCompatibility = JavaVersion.VERSION_17
+    anchor: unigram_whisper
     budget:
       max_hunks: 9
       max_added_lines: 12
@@ -3073,27 +2943,12 @@ hooks:
       - device-profile-source
       - device-profile-crypto
       - device-profile-runtime
-  - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-actionbar-emojithemes-java
-    path: TMessagesProj/src/main/java/org/telegram/ui/ActionBar/EmojiThemes.java
-    features:
-      - device-profile
-    owner: android-security
-    purpose: Authenticate cached media and private profile files at the native storage boundary.
-    anchor: org.unigram.android.security.UnigramProfileFiles
-    budget:
-      max_hunks: 3
-      max_added_lines: 3
-    acceptance:
-      - device-profile-source
-      - device-profile-crypto
-      - device-profile-runtime
   - id: unigram-device-profile-tmessagesproj-src-main-java-org-telegram-ui-themepreviewactivity-java
     path: TMessagesProj/src/main/java/org/telegram/ui/ThemePreviewActivity.java
     features:
       - device-profile
     owner: android-security
-    purpose: Authenticate cached media and private profile files at the native storage boundary.
-    anchor: org.unigram.android.security.UnigramProfileFiles
+    purpose: Remove the redundant plaintext theme cache write.
     budget:
       max_hunks: 14
       max_added_lines: 16
@@ -3164,7 +3019,7 @@ hooks:
     anchor: UnigramPremiumSettings
     budget:
       max_hunks: 7
-      max_added_lines: 24
+      max_added_lines: 25
     acceptance:
       - local-premium-runtime
   - id: unigram-premium-appiconsselectorcell
@@ -4329,3 +4184,171 @@ hooks:
       max_added_lines: 3
     acceptance:
       - unigram-branding-resources
+  - id: optional-telemetry-feed-reports
+    path: TMessagesProj/src/main/java/org/telegram/messenger/FeedReports.java
+    features:
+      - optional-telemetry
+    owner: android-privacy
+    purpose: Gate passive feed metrics while retaining user feedback.
+    anchor: UnigramTelemetryCategory.READ_METRICS
+    budget:
+      max_hunks: 8
+      max_added_lines: 22
+    acceptance:
+      - optional-telemetry-static-regression
+  - id: general-settings-sim-bind
+    path: TMessagesProj/src/main/java/org/telegram/messenger/simbinding/SimBindActivity.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Retain the selected push provider when binding a SIM.
+    anchor: allow_app_hash
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - general-settings-static-regression
+  - id: device-profile-news-translator
+    path: TMessagesProj/src/main/java/org/telegram/ui/NewsTranslator.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Route the news translation cache through profile storage.
+    anchor: UnigramProfileFiles
+    budget:
+      max_hunks: 4
+      max_added_lines: 9
+    acceptance:
+      - device-profile-private-paths
+  - id: device-profile-wallpaper-files
+    path: TMessagesProj/src/main/java/org/telegram/utils/wallpaper/WallpaperFiles.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Store wallpapers in protected profile files.
+    anchor: UnigramProfileFiles
+    budget:
+      max_hunks: 5
+      max_added_lines: 28
+    acceptance:
+      - device-profile-private-paths
+  - id: device-profile-wallpaper-images
+    path: TMessagesProj/src/main/java/org/telegram/utils/wallpaper/WallpaperImageStore.java
+    features:
+      - device-profile
+    owner: android-security
+    purpose: Decode wallpapers through protected profile storage.
+    anchor: UnigramProfileFiles
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - device-profile-private-paths
+  - id: translation-providers-tlgen
+    path: TMessagesProj/src/main/tlgen/classes.tlgen
+    features:
+      - translation-providers
+    owner: android-translation
+    purpose: Preserve client-side translation fields in generated types.
+    anchor: translatedQuestion
+    budget:
+      max_hunks: 2
+      max_added_lines: 2
+    acceptance:
+      - translation-donor-regression
+  - id: branding-sms-notifications
+    path: TMessagesProj_AppStandalone/src/main/java/org/telegram/messenger/SMSJobsNotification.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Resolve notification resources from the Standalone application.
+    anchor: org.unigram.messenger.web.R
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: branding-sms-stats
+    path: TMessagesProj_AppStandalone/src/main/java/org/telegram/ui/SMSStatsActivity.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Resolve statistics resources from the Standalone application.
+    anchor: org.unigram.messenger.web.R
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: branding-sms-sheet
+    path: TMessagesProj_AppStandalone/src/main/java/org/telegram/ui/SMSSubscribeSheet.java
+    features:
+      - branding
+    owner: android-settings
+    purpose: Resolve subscription resources from the Standalone application.
+    anchor: org.unigram.messenger.web.R
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: branding-app-plugin
+    path: buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+    features:
+      - branding
+    owner: android-settings
+    purpose: Supply Unigram application resources from the Android build plugin.
+    anchor: variant.resValues
+    budget:
+      max_hunks: 6
+      max_added_lines: 9
+    acceptance:
+      - unigram-branding-assets
+  - id: branding-library-plugin
+    path: buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildPlugin.kt
+    features:
+      - branding
+    owner: android-settings
+    purpose: Include localized Unigram resources in the Android library.
+    anchor: unigram_translation.xml
+    budget:
+      max_hunks: 1
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-assets
+  - id: unigram-huawei-app-id
+    path: TMessagesProj_AppHuawei/src/main/AndroidManifest.xml
+    features:
+      - branding
+    owner: android-branding
+    purpose: Use the HMS registration selected for this application ID.
+    anchor: hmsAppId
+    budget:
+      max_hunks: 2
+      max_added_lines: 1
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-huawei-push-id
+    path: TMessagesProj_AppHuawei/src/main/java/org/telegram/messenger/HuaweiPushListenerProvider.java
+    features:
+      - branding
+    owner: android-branding
+    purpose: Request HMS tokens only when the fork has matching credentials.
+    anchor: BuildConfig.HUAWEI_APP_ID
+    budget:
+      max_hunks: 4
+      max_added_lines: 5
+    acceptance:
+      - unigram-branding-resources
+  - id: unigram-huawei-map-markers
+    path: TMessagesProj_AppHuawei/src/main/java/org/telegram/messenger/HuaweiMapsProvider.java
+    features:
+      - general-settings
+    owner: android-settings
+    purpose: Match the shared marker interface for alternative map providers.
+    anchor: onCreateMarkerOptions(IMapView
+    budget:
+      max_hunks: 5
+      max_added_lines: 5
+    acceptance:
+      - general-settings-static-regression

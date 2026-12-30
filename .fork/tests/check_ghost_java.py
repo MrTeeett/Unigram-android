@@ -67,17 +67,17 @@ STUBS = {
         static final MessagesController[] slots={new MessagesController(),new MessagesController()};
         public int updates, differences;
         public static MessagesController getInstance(int slot) { return slots[slot]; }
-        public org.telegram.tgnet.TLRPC.Chat getChat(long id) { return null; }
-        public org.telegram.tgnet.TLRPC.User getUser(long id) { return null; }
-        public static org.telegram.tgnet.TLRPC.InputChannel getInputChannel(org.telegram.tgnet.TLRPC.InputPeer p) {
-            var result=new org.telegram.tgnet.TLRPC.TL_inputChannel(); result.channel_id=p.channel_id; return result;
+        public org.telegram.tlgen.TLGen_Chat getChat(long id) { return null; }
+        public org.telegram.tlgen.TLGen_User getUser(long id) { return null; }
+        public static org.telegram.tlgen.TLGen_InputChannel getInputChannel(org.telegram.tlgen.TLGen_InputPeer p) {
+            var result=new org.telegram.tlgen.TLGen_InputChannel_inputChannel(); result.channel_id=p.channel_id; return result;
         }
-        public void processUpdates(org.telegram.tgnet.TLRPC.Updates u,boolean queue) { updates++; }
+        public void processUpdates(org.telegram.tlgen.TLGen_Updates u,boolean queue) { updates++; }
         public void processNewDifferenceParams(int id,int pts,int date,int count) { differences++; }
-        public java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> receipts;
-        public boolean processUpdateArray(java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> values,
-                java.util.ArrayList<org.telegram.tgnet.TLRPC.User> users,
-                java.util.ArrayList<org.telegram.tgnet.TLRPC.Chat> chats,boolean difference,int date) {
+        public java.util.ArrayList<org.telegram.tlgen.TLGen_Update> receipts;
+        public boolean processUpdateArray(java.util.ArrayList<org.telegram.tlgen.TLGen_Update> values,
+                java.util.ArrayList<org.telegram.tlgen.TLGen_User> users,
+                java.util.ArrayList<org.telegram.tlgen.TLGen_Chat> chats,boolean difference,int date) {
             receipts=values; return true;
         }
     }""",
@@ -90,9 +90,9 @@ STUBS = {
         public void getDialogMaxMessageId(long id,IntCallback callback) { dialog=id; pending=callback; }
         public static void finish() { var callback=pending; pending=null; if(callback!=null) callback.run(max); }
     }""",
-    "org/telegram/messenger/ChatObject.java": "public class ChatObject { public static boolean isChannel(org.telegram.tgnet.TLRPC.Chat chat) { return chat instanceof org.telegram.tgnet.TLRPC.TL_channel; } }",
+    "org/telegram/messenger/ChatObject.java": "public class ChatObject { public static boolean isChannel(org.telegram.tlgen.TLGen_Chat chat) { return chat instanceof org.telegram.tlgen.TLGen_Chat_channel; } }",
     "org/telegram/messenger/DialogObject.java": "public class DialogObject { public static boolean isEncryptedDialog(long id) { return (id & (1L<<62))!=0; } public static int getEncryptedChatId(long id) { return (int)id; } }",
-    "org/telegram/messenger/UserObject.java": "public class UserObject { public static String getUserName(org.telegram.tgnet.TLRPC.User user) { return user.first_name; } }",
+    "org/telegram/messenger/UserObject.java": "public class UserObject { public static String getUserName(org.telegram.tlgen.TLGen_User user) { return user.first_name; } }",
     "org/telegram/messenger/KeepAliveJob.java": "public class KeepAliveJob { public static int finished; public static void finishJob() { finished++; } }",
     "org/telegram/messenger/NotificationCenter.java": """public class NotificationCenter {
         public static final int mainUserInfoChanged=1;
@@ -124,7 +124,7 @@ STUBS = {
         private final int slot;
         private ConnectionsManager(int slot) { this.slot=slot; }
         public static ConnectionsManager getInstance(int slot) { return new ConnectionsManager(slot); }
-        public int sendRequest(TLObject request,RequestDelegate callback) {
+        public int sendRequest(TLMethod<?> request,RequestDelegate callback) {
             var prepared=org.unigram.android.settings.UnigramGhostRequests.intercept(slot,request,callback,null);
             if(prepared.response==null) { sent.add(request); callbacks.put(request,prepared.completion); }
             else if(prepared.completion!=null) prepared.completion.run(prepared.response,null);

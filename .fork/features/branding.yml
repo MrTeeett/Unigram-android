@@ -75,6 +75,8 @@ owned_paths:
   - TMessagesProj/src/main/res/drawable/unigram_icon_6_foreground.xml
   - TMessagesProj/src/main/res/drawable/unigram_icon_monochrome.xml
 integration_paths:
+  - TMessagesProj_AppHuawei/src/main/java/org/telegram/messenger/HuaweiPushListenerProvider.java
+  - TMessagesProj_AppHuawei/src/main/AndroidManifest.xml
   - README.md
   - TMessagesProj/src/main/AndroidManifest.xml
   - TMessagesProj/src/main/java/org/telegram/ui/Cells/AppIconsSelectorCell.java
@@ -95,7 +97,6 @@ integration_paths:
   - TMessagesProj/src/main/res/xml/sync_contacts.xml
   - TMessagesProj/src/main/res/xml/auth.xml
   - gradle.properties
-  - build.gradle
   - TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
   - TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
   - TMessagesProj/src/main/res/mipmap-anydpi-v26/icon_2_launcher.xml
@@ -178,7 +179,14 @@ integration_paths:
   - TMessagesProj/src/main/res/values-ru/strings.xml
   - TMessagesProj/src/main/res/values-uk/strings.xml
   - TMessagesProj/src/main/res/values/strings.xml
+  - TMessagesProj_AppStandalone/src/main/java/org/telegram/messenger/SMSJobsNotification.java
+  - TMessagesProj_AppStandalone/src/main/java/org/telegram/ui/SMSStatsActivity.java
+  - TMessagesProj_AppStandalone/src/main/java/org/telegram/ui/SMSSubscribeSheet.java
+  - buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+  - buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildPlugin.kt
 hooks:
+  - unigram-huawei-push-id
+  - unigram-huawei-app-id
   - telegram-api-build-guide
   - unigram-general-tmessagesproj-src-main-androidmanifest-xml
   - unigram-premium-appiconsselectorcell
@@ -263,6 +271,11 @@ hooks:
   - unigram-values-es-strings-xml
   - unigram-values-it-strings-xml
   - unigram-values-nl-strings-xml
+  - branding-sms-notifications
+  - branding-sms-stats
+  - branding-sms-sheet
+  - branding-app-plugin
+  - branding-library-plugin
 external_endpoints: []
 dependencies:
   - feature: ghost-mode

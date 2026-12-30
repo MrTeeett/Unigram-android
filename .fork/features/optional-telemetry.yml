@@ -23,6 +23,7 @@ integration_paths:
   - TMessagesProj/src/main/java/org/telegram/ui/PremiumPreviewFragment.java
   - TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
   - TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
+  - TMessagesProj/src/main/java/org/telegram/messenger/FeedReports.java
 hooks:
   - optional-telemetry-crash-gateway
   - optional-telemetry-crashlytics-auto-init
@@ -31,6 +32,7 @@ hooks:
   - optional-telemetry-premium-app-log
   - optional-telemetry-push-app-log
   - optional-telemetry-dual-camera-app-log
+  - optional-telemetry-feed-reports
 blocked_operations:
   - appcenter.start
   - appcenter.trackError
@@ -52,9 +54,9 @@ dependencies:
   - feature: unigram-foundation
   - feature: network-policy
 upstream_touch_budget:
-  max_files: 7
-  max_hunks: 97
-  max_added_lines: 444
+  max_files: 8
+  max_hunks: 105
+  max_added_lines: 473
 acceptance_tests:
   - id: optional-telemetry-static-regression
     kind: static

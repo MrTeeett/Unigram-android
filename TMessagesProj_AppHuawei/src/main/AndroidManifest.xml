@@ -11,6 +11,10 @@
     </queries>
 
     <application android:name="org.telegram.messenger.HuaweiApplicationLoader" tools:replace="name">
+        <meta-data
+            android:name="com.huawei.hms.client.appid"
+            android:value="appid=${hmsAppId}" />
+
         <service
             android:name="org.telegram.messenger.GoogleVoiceClientService"
             android:exported="true"

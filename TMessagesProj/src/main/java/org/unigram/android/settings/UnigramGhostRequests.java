@@ -18,8 +18,8 @@ import org.telegram.tgnet.RequestDelegateTimestamp;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tgnet.TLEnumObject;
+import org.telegram.tlgen.*;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -35,21 +35,21 @@ public final class UnigramGhostRequests {
         final String peer;
         ReadPeer(UnigramSettingsFile.Account account, String peer) { this.account = account; this.peer = peer; }
     }
-    public static void bindReadPeer(int slot, TLObject request, long dialog) {
+    public static void bindReadPeer(int slot, org.telegram.tgnet.TLMethod<?> request, long dialog) {
         try { READ_PEERS.put(request, new ReadPeer(UnigramSettingsTransfer.account(slot), dialogPeer(slot, dialog))); }
         catch (java.io.IOException unavailable) { }
     }
 
-    private static boolean relevant(TLObject request) {
-        return request instanceof TL_account.updateStatus || request instanceof TLRPC.TL_messages_setTyping
-                || request instanceof TLRPC.TL_messages_setEncryptedTyping || request instanceof TL_stories.TL_stories_readStories
-                || request instanceof TL_stories.TL_stories_incrementStoryViews || request instanceof TLRPC.TL_messages_getMessagesViews
-                || request instanceof TLRPC.TL_messages_readHistory || request instanceof TLRPC.TL_messages_readMessageContents
-                || request instanceof TLRPC.TL_messages_readDiscussion || request instanceof TLRPC.TL_messages_readEncryptedHistory
-                || request instanceof TLRPC.TL_channels_readHistory || request instanceof TLRPC.TL_channels_readMessageContents
+    private static boolean relevant(org.telegram.tgnet.TLMethod<?> request) {
+        return request instanceof TLMethod_account_updateStatus || request instanceof TLMethod_messages_setTyping
+                || request instanceof TLMethod_messages_setEncryptedTyping || request instanceof TLMethod_stories_readStories
+                || request instanceof TLMethod_stories_incrementStoryViews || request instanceof TLMethod_messages_getMessagesViews
+                || request instanceof TLMethod_messages_readHistory || request instanceof TLMethod_messages_readMessageContents
+                || request instanceof TLMethod_messages_readDiscussion || request instanceof TLMethod_messages_readEncryptedHistory
+                || request instanceof TLMethod_channels_readHistory || request instanceof TLMethod_channels_readMessageContents
                 || sentPeer(request) != null;
     }
-    private static TLRPC.InputPeer sentPeer(TLObject request) {
+    private static TLGen_InputPeer sentPeer(org.telegram.tgnet.TLMethod<?> request) {
         if (request instanceof TLRPC.TL_messages_sendMessage) {
             TLRPC.TL_messages_sendMessage send = (TLRPC.TL_messages_sendMessage)request;
             return (send.flags & TLObject.FLAG_10) == 0 ? send.peer : null;
@@ -58,30 +58,30 @@ public final class UnigramGhostRequests {
             TLRPC.TL_messages_sendMedia send = (TLRPC.TL_messages_sendMedia)request;
             return (send.flags & TLObject.FLAG_10) == 0 ? send.peer : null;
         }
-        if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
-            TLRPC.TL_messages_sendMultiMedia send = (TLRPC.TL_messages_sendMultiMedia)request;
+        if (request instanceof TLMethod_messages_sendMultiMedia) {
+            TLMethod_messages_sendMultiMedia send = (TLMethod_messages_sendMultiMedia)request;
             return (send.flags & TLObject.FLAG_10) == 0 ? send.peer : null;
         }
-        if (request instanceof TLRPC.TL_messages_sendInlineBotResult) {
-            TLRPC.TL_messages_sendInlineBotResult send = (TLRPC.TL_messages_sendInlineBotResult)request;
+        if (request instanceof TLMethod_messages_sendInlineBotResult) {
+            TLMethod_messages_sendInlineBotResult send = (TLMethod_messages_sendInlineBotResult)request;
             return (send.flags & TLObject.FLAG_10) == 0 ? send.peer : null;
         }
         return null;
     }
 
-    public static String peer(TLRPC.InputPeer peer, long self) {
+    public static String peer(TLGen_InputPeer peer, long self) {
         if (peer == null) return "";
-        if (peer instanceof TLRPC.TL_inputPeerSelf) return "user:" + self;
+        if (peer instanceof TLGen_InputPeer_inputPeerSelf) return "user:" + self;
         return peer.user_id != 0 ? "user:" + peer.user_id : peer.chat_id != 0
                 ? "chat:" + peer.chat_id : peer.channel_id != 0 ? "channel:" + peer.channel_id : "";
     }
-    private static String channel(TLRPC.InputChannel peer) { return peer == null || peer.channel_id == 0 ? "" : "channel:" + peer.channel_id; }
-    private static String secret(TLRPC.TL_inputEncryptedChat peer) { return peer == null ? "" : "secret:" + peer.chat_id; }
+    private static String channel(TLGen_InputChannel peer) { return peer == null || peer.channel_id == 0 ? "" : "channel:" + peer.channel_id; }
+    private static String secret(TLGen_InputEncryptedChat peer) { return peer == null ? "" : "secret:" + peer.chat_id; }
 
     public static String dialogPeer(int slot, long dialog) {
         if (DialogObject.isEncryptedDialog(dialog)) return "secret:" + DialogObject.getEncryptedChatId(dialog);
         if (dialog > 0) return "user:" + dialog;
-        TLRPC.Chat chat = MessagesController.getInstance(slot).getChat(-dialog);
+        TLGen_Chat chat = MessagesController.getInstance(slot).getChat(-dialog);
         return (ChatObject.isChannel(chat) ? "channel:" : "chat:") + -dialog;
     }
     public static boolean keepUnread(int slot, long dialog) {
@@ -92,56 +92,56 @@ public final class UnigramGhostRequests {
         long id = Long.parseLong(peer.substring(peer.indexOf(':') + 1));
         MessagesController controller = MessagesController.getInstance(slot);
         if (peer.startsWith("user:")) {
-            TLRPC.User user = controller.getUser(id);
+            TLGen_User user = controller.getUser(id);
             if (user != null) return org.telegram.messenger.UserObject.getUserName(user);
         } else if (!peer.startsWith("secret:")) {
-            TLRPC.Chat chat = controller.getChat(id);
+            TLGen_Chat chat = controller.getChat(id);
             if (chat != null) return chat.title;
         }
         return UnigramGhostSettings.label("Чат ", "Chat ") + id;
     }
 
-    public static TLObject prepare(UnigramGhostMode.Config config, TLObject request, long self, boolean authorized) {
+    public static TLObject prepare(UnigramGhostMode.Config config, org.telegram.tgnet.TLMethod<?> request, long self, boolean authorized) {
         return prepare(config, request, self, authorized, "");
     }
-    public static TLObject prepare(UnigramGhostMode.Config config, TLObject request, long self, boolean authorized, String readPeer) {
+    public static TLObject prepare(UnigramGhostMode.Config config, org.telegram.tgnet.TLMethod<?> request, long self, boolean authorized, String readPeer) {
         String peer = readPeer;
-        if (request instanceof TL_account.updateStatus) {
-            if (config.hides(UnigramGhostMode.ONLINE)) ((TL_account.updateStatus)request).offline = true;
+        if (request instanceof TLMethod_account_updateStatus) {
+            if (config.hides(UnigramGhostMode.ONLINE)) ((TLMethod_account_updateStatus)request).offline = true;
             return null;
         }
-        if (request instanceof TLRPC.TL_messages_setTyping) peer = peer(((TLRPC.TL_messages_setTyping)request).peer, self);
-        else if (request instanceof TLRPC.TL_messages_setEncryptedTyping) peer = secret(((TLRPC.TL_messages_setEncryptedTyping)request).peer);
-        if (request instanceof TLRPC.TL_messages_setTyping || request instanceof TLRPC.TL_messages_setEncryptedTyping) {
-            return config.blocksTyping(peer) ? new TLRPC.TL_boolTrue() : null;
+        if (request instanceof TLMethod_messages_setTyping) peer = peer(((TLMethod_messages_setTyping)request).peer, self);
+        else if (request instanceof TLMethod_messages_setEncryptedTyping) peer = secret(((TLMethod_messages_setEncryptedTyping)request).peer);
+        if (request instanceof TLMethod_messages_setTyping || request instanceof TLMethod_messages_setEncryptedTyping) {
+            return config.blocksTyping(peer) ? new TLEnumObject<>(TLGen_Bool.boolTrue) : null;
         }
-        if (request instanceof TL_stories.TL_stories_readStories) {
-            peer = peer(((TL_stories.TL_stories_readStories)request).peer, self);
+        if (request instanceof TLMethod_stories_readStories) {
+            peer = peer(((TLMethod_stories_readStories)request).peer, self);
             return config.blocksStories(peer) ? new Vector<Vector.Int>(Vector.Int::TLDeserialize) : null;
         }
-        if (request instanceof TL_stories.TL_stories_incrementStoryViews) {
-            peer = peer(((TL_stories.TL_stories_incrementStoryViews)request).peer, self);
-            return config.blocksStories(peer) ? new TLRPC.TL_boolTrue() : null;
+        if (request instanceof TLMethod_stories_incrementStoryViews) {
+            peer = peer(((TLMethod_stories_incrementStoryViews)request).peer, self);
+            return config.blocksStories(peer) ? new TLEnumObject<>(TLGen_Bool.boolTrue) : null;
         }
-        if (request instanceof TLRPC.TL_messages_getMessagesViews) {
-            TLRPC.TL_messages_getMessagesViews views = (TLRPC.TL_messages_getMessagesViews)request;
+        if (request instanceof TLMethod_messages_getMessagesViews) {
+            TLMethod_messages_getMessagesViews views = (TLMethod_messages_getMessagesViews)request;
             if (config.blocksRead(peer(views.peer, self))) views.increment = false;
             return null;
         }
         if (authorized) return null;
-        boolean affected = request instanceof TLRPC.TL_messages_readHistory || request instanceof TLRPC.TL_messages_readMessageContents;
-        boolean read = affected || request instanceof TLRPC.TL_messages_readDiscussion
-                || request instanceof TLRPC.TL_messages_readEncryptedHistory || request instanceof TLRPC.TL_channels_readHistory
-                || request instanceof TLRPC.TL_channels_readMessageContents;
+        boolean affected = request instanceof TLMethod_messages_readHistory || request instanceof TLMethod_messages_readMessageContents;
+        boolean read = affected || request instanceof TLMethod_messages_readDiscussion
+                || request instanceof TLMethod_messages_readEncryptedHistory || request instanceof TLMethod_channels_readHistory
+                || request instanceof TLMethod_channels_readMessageContents;
         if (!read) return null;
-        if (request instanceof TLRPC.TL_messages_readHistory) peer = peer(((TLRPC.TL_messages_readHistory)request).peer, self);
-        else if (request instanceof TLRPC.TL_messages_readDiscussion) peer = peer(((TLRPC.TL_messages_readDiscussion)request).peer, self);
-        else if (request instanceof TLRPC.TL_messages_readEncryptedHistory) peer = secret(((TLRPC.TL_messages_readEncryptedHistory)request).peer);
-        else if (request instanceof TLRPC.TL_channels_readHistory) peer = channel(((TLRPC.TL_channels_readHistory)request).channel);
-        else if (request instanceof TLRPC.TL_channels_readMessageContents) peer = channel(((TLRPC.TL_channels_readMessageContents)request).channel);
+        if (request instanceof TLMethod_messages_readHistory) peer = peer(((TLMethod_messages_readHistory)request).peer, self);
+        else if (request instanceof TLMethod_messages_readDiscussion) peer = peer(((TLMethod_messages_readDiscussion)request).peer, self);
+        else if (request instanceof TLMethod_messages_readEncryptedHistory) peer = secret(((TLMethod_messages_readEncryptedHistory)request).peer);
+        else if (request instanceof TLMethod_channels_readHistory) peer = channel(((TLMethod_channels_readHistory)request).channel);
+        else if (request instanceof TLMethod_channels_readMessageContents) peer = channel(((TLMethod_channels_readMessageContents)request).channel);
         if (!config.blocksRead(peer)) return null;
-        if (!affected) return new TLRPC.TL_boolTrue();
-        TLRPC.TL_messages_affectedMessages response = new TLRPC.TL_messages_affectedMessages();
+        if (!affected) return new TLEnumObject<>(TLGen_Bool.boolTrue);
+        TLGen_messages_AffectedMessages response = new TLGen_messages_AffectedMessages();
         response.pts = -1;
         response.pts_count = 0;
         return response;
@@ -155,7 +155,7 @@ public final class UnigramGhostRequests {
             this.response = response; this.completion = completion; this.timestampCompletion = timestampCompletion;
         }
     }
-    public static Intercept intercept(int slot, TLObject request, RequestDelegate completion, RequestDelegateTimestamp timestamp) {
+    public static Intercept intercept(int slot, org.telegram.tgnet.TLMethod<?> request, RequestDelegate completion, RequestDelegateTimestamp timestamp) {
         if (!relevant(request)) return new Intercept(null, completion, timestamp);
         UnigramSettingsFile.Account permit = AUTHORIZED_READS.remove(request);
         ReadPeer context = READ_PEERS.remove(request);
@@ -169,7 +169,7 @@ public final class UnigramGhostRequests {
         UnigramGhostMode.Config config = UnigramGhostSettings.get(slot);
         TLObject response = prepare(config, request, account.userId, permit != null && permit.matches(account),
                 context != null && context.account.matches(account) ? context.peer : "");
-        TLRPC.InputPeer sentPeer = sentPeer(request);
+        TLGen_InputPeer sentPeer = sentPeer(request);
         if (sentPeer == null || (!config.readsAfterSend(peer(sentPeer, account.userId))
                 && !config.offlineAfterSend(peer(sentPeer, account.userId)))) return new Intercept(response, completion, timestamp);
         RequestDelegate wrapped = completion == null ? null : (reply, error) -> {
@@ -181,9 +181,9 @@ public final class UnigramGhostRequests {
             finally { if (error == null && reply != null) afterSend(slot, account, sentPeer); }
         };
         if (completion == null && timestamp == null) wrapped = (reply, error) -> {
-            if (reply instanceof TLRPC.Updates) {
+            if (reply instanceof TLGen_Updates) {
                 KeepAliveJob.finishJob();
-                MessagesController.getInstance(slot).processUpdates((TLRPC.Updates)reply, false);
+                MessagesController.getInstance(slot).processUpdates((TLGen_Updates)reply, false);
             }
             if (error == null && reply != null) afterSend(slot, account, sentPeer);
         };
@@ -207,34 +207,34 @@ public final class UnigramGhostRequests {
     public static void updatePresence(int slot, UnigramSettingsFile.Account account) {
         AndroidUtilities.runOnUIThread(() -> {
             if (!current(slot, account)) return;
-            TL_account.updateStatus request = new TL_account.updateStatus();
+            TLMethod_account_updateStatus request = new TLMethod_account_updateStatus();
             request.offline = ApplicationLoader.mainInterfacePaused || UnigramGhostSettings.get(slot).hides(UnigramGhostMode.ONLINE);
             ConnectionsManager.getInstance(slot).sendRequest(request, (response, error) -> { });
         });
     }
-    private static void afterSend(int slot, UnigramSettingsFile.Account account, TLRPC.InputPeer input) {
+    private static void afterSend(int slot, UnigramSettingsFile.Account account, TLGen_InputPeer input) {
         AndroidUtilities.runOnUIThread(() -> {
             if (!current(slot, account)) return;
             String peer = peer(input, account.userId);
             UnigramGhostMode.Config config = UnigramGhostSettings.get(slot);
             if (config.readsAfterSend(peer)) {
-                long dialog = input instanceof TLRPC.TL_inputPeerSelf ? account.userId : input.user_id != 0
+                long dialog = input instanceof TLGen_InputPeer_inputPeerSelf ? account.userId : input.user_id != 0
                         ? input.user_id : input.chat_id != 0 ? -input.chat_id : -input.channel_id;
                 MessagesStorage.getInstance(slot).getDialogMaxMessageId(dialog, maxId -> {
                     if (maxId <= 0 || !current(slot, account) || !UnigramGhostSettings.get(slot).readsAfterSend(peer)) return;
-                    TLObject request;
+                    org.telegram.tgnet.TLMethod<?> request;
                     if (input.channel_id != 0) {
-                        TLRPC.TL_channels_readHistory read = new TLRPC.TL_channels_readHistory();
+                        TLMethod_channels_readHistory read = new TLMethod_channels_readHistory();
                         read.channel = MessagesController.getInputChannel(input); read.max_id = maxId; request = read;
                     } else {
-                        TLRPC.TL_messages_readHistory read = new TLRPC.TL_messages_readHistory();
+                        TLMethod_messages_readHistory read = new TLMethod_messages_readHistory();
                         read.peer = input; read.max_id = maxId; request = read;
                     }
                     AUTHORIZED_READS.put(request, account);
                     ConnectionsManager.getInstance(slot).sendRequest(request, (response, error) -> {
                         if (error != null || response == null || !current(slot, account)) return;
-                        if (response instanceof TLRPC.TL_messages_affectedMessages) {
-                            TLRPC.TL_messages_affectedMessages affected = (TLRPC.TL_messages_affectedMessages)response;
+                        if (response instanceof TLGen_messages_AffectedMessages) {
+                            TLGen_messages_AffectedMessages affected = (TLGen_messages_AffectedMessages)response;
                             MessagesController.getInstance(slot).processNewDifferenceParams(-1, affected.pts, -1, affected.pts_count);
                         }
                         refreshReadReceipt(slot, account, input);
@@ -243,30 +243,30 @@ public final class UnigramGhostRequests {
             }
             if (config.offlineAfterSend(peer)) AndroidUtilities.runOnUIThread(() -> {
                 if (!current(slot, account) || !UnigramGhostSettings.get(slot).offlineAfterSend(peer)) return;
-                TL_account.updateStatus request = new TL_account.updateStatus(); request.offline = true;
+                TLMethod_account_updateStatus request = new TLMethod_account_updateStatus(); request.offline = true;
                 ConnectionsManager.getInstance(slot).sendRequest(request, (response, error) -> { });
             }, OFFLINE_DELAY_MS);
         });
     }
-    private static void refreshReadReceipt(int slot, UnigramSettingsFile.Account account, TLRPC.InputPeer input) {
+    private static void refreshReadReceipt(int slot, UnigramSettingsFile.Account account, TLGen_InputPeer input) {
         if (!current(slot, account)) return;
-        TLRPC.TL_messages_getPeerDialogs request = new TLRPC.TL_messages_getPeerDialogs();
-        TLRPC.TL_inputDialogPeer target = new TLRPC.TL_inputDialogPeer();
+        TLMethod_messages_getPeerDialogs request = new TLMethod_messages_getPeerDialogs();
+        TLGen_InputDialogPeer_inputDialogPeer target = new TLGen_InputDialogPeer_inputDialogPeer();
         target.peer = input;
         request.peers.add(target);
         ConnectionsManager.getInstance(slot).sendRequest(request, (response, error) -> {
-            if (error != null || !current(slot, account) || !(response instanceof TLRPC.TL_messages_peerDialogs)) return;
-            TLRPC.TL_messages_peerDialogs received = (TLRPC.TL_messages_peerDialogs) response;
-            java.util.ArrayList<TLRPC.Update> updates = new java.util.ArrayList<>();
-            for (TLRPC.Dialog dialog : received.dialogs) {
+            if (error != null || !current(slot, account) || !(response instanceof TLGen_messages_PeerDialogs)) return;
+            TLGen_messages_PeerDialogs received = (TLGen_messages_PeerDialogs) response;
+            java.util.ArrayList<TLGen_Update> updates = new java.util.ArrayList<>();
+            for (TLGen_Dialog dialog : received.dialogs) {
                 if (dialog.peer.channel_id != 0) {
-                    org.telegram.tgnet.tl.TL_update.TL_updateReadChannelInbox update = new org.telegram.tgnet.tl.TL_update.TL_updateReadChannelInbox();
+                    TLGen_Update_updateReadChannelInbox update = new TLGen_Update_updateReadChannelInbox();
                     update.channel_id = dialog.peer.channel_id;
                     update.max_id = dialog.read_inbox_max_id;
                     update.still_unread_count = dialog.unread_count;
                     updates.add(update);
                 } else {
-                    org.telegram.tgnet.tl.TL_update.TL_updateReadHistoryInbox update = new org.telegram.tgnet.tl.TL_update.TL_updateReadHistoryInbox();
+                    TLGen_Update_updateReadHistoryInbox update = new TLGen_Update_updateReadHistoryInbox();
                     update.peer = dialog.peer;
                     update.max_id = dialog.read_inbox_max_id;
                     update.still_unread_count = dialog.unread_count;

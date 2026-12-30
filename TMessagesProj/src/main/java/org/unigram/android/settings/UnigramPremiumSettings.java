@@ -10,7 +10,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,14 +19,14 @@ public final class UnigramPremiumSettings {
     public static final String PREFERENCES = "nx-premium-v1";
     private static final ConcurrentHashMap<String, UnigramLocalPremium.Config> CACHE = new ConcurrentHashMap<>();
     private static final UnigramLocalPremium.Config DEFAULT = UnigramLocalPremium.Config.defaults();
-    private static final Map<TLRPC.User, Binding> USERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<TLGen_User, Binding> USERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private static final class Binding {
         final int slot;
         final UnigramSettingsFile.Account account;
         Binding(int slot, UnigramSettingsFile.Account account) { this.slot = slot; this.account = account; }
     }
     private UnigramPremiumSettings() {}
-    public static void bind(int slot, TLRPC.User user) {
+    public static void bind(int slot, TLGen_User user) {
         if (user == null || user.id != UserConfig.getInstance(slot).getClientUserId()) return;
         try { USERS.put(user, new Binding(slot, UnigramSettingsTransfer.account(slot))); }
         catch (IOException unavailable) { }
@@ -65,7 +65,7 @@ public final class UnigramPremiumSettings {
             return value;
         } catch (IOException | RuntimeException unavailable) { return DEFAULT; }
     }
-    public static UnigramLocalPremium.Config forUser(TLRPC.User user) {
+    public static UnigramLocalPremium.Config forUser(TLGen_User user) {
         if (user == null) return DEFAULT;
         Binding binding = USERS.get(user);
         if (binding != null) {
@@ -79,7 +79,7 @@ public final class UnigramPremiumSettings {
         }
         return DEFAULT;
     }
-    public static boolean badge(int slot, TLRPC.User user) {
+    public static boolean badge(int slot, TLGen_User user) {
         if (user == null || user.id != UserConfig.getInstance(slot).getClientUserId()) return false;
         UnigramLocalPremium.Config local = get(slot);
         return local.has(UnigramLocalPremium.BADGE) || local.status(System.currentTimeMillis() / 1000) != 0;

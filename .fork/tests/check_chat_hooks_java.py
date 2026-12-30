@@ -20,8 +20,8 @@ jdk = Path(os.environ["JAVA_HOME"]) / "bin"
 
 STUBS = {
     "android/graphics/Color.java": "public class Color { public static int rgb(int r,int g,int b) { return 0xff000000 | r<<16 | g<<8 | b; } }",
-    "org/telegram/tgnet/TLRPC.java": """public class TLRPC {
-        public static class User { public long id; public boolean self,bot,support; public UserStatus status; }
+    "org/telegram/tlgen/TLGen_User.java": """public class TLGen_User {
+        public long id; public boolean self,bot,support; public UserStatus status;
         public static class UserStatus { public int expires; }
     }""",
     "org/telegram/tgnet/ConnectionsManager.java": """public class ConnectionsManager {
@@ -32,10 +32,10 @@ STUBS = {
     "org/telegram/messenger/MessagesController.java": """public class MessagesController {
         private static final MessagesController[] accounts={new MessagesController(),new MessagesController()};
         public final java.util.Map<Long,Integer> onlinePrivacy=new java.util.HashMap<>();
-        public final java.util.Map<Long,org.telegram.tgnet.TLRPC.User> users=new java.util.HashMap<>();
+        public final java.util.Map<Long,org.telegram.tlgen.TLGen_User> users=new java.util.HashMap<>();
         public static MessagesController getInstance(int account) { return accounts[account]; }
-        public org.telegram.tgnet.TLRPC.User getUser(long id) { return users.get(id); }
-        public static boolean isSupportUser(org.telegram.tgnet.TLRPC.User user) { return user.support; }
+        public org.telegram.tlgen.TLGen_User getUser(long id) { return users.get(id); }
+        public static boolean isSupportUser(org.telegram.tlgen.TLGen_User user) { return user.support; }
     }""",
     "org/telegram/ui/ActionBar/Theme.java": """public class Theme {
         public interface ResourcesProvider {}
@@ -197,10 +197,10 @@ public class UnigramChatHooksTest {
             }
         }
         UnigramChatSettings.presence=true;
-        org.telegram.tgnet.TLRPC.User user=new org.telegram.tgnet.TLRPC.User();
+        org.telegram.tlgen.TLGen_User user=new org.telegram.tlgen.TLGen_User();
         user.id=42;
         check(UnigramPresence.dialogColor(user,0,null)==0, "missing status");
-        user.status=new org.telegram.tgnet.TLRPC.UserStatus();
+        user.status=new org.telegram.tlgen.TLGen_User.UserStatus();
         user.status.expires=now-1;
         check(UnigramPresence.dialogColor(user,0,null)==expected[0], "recent user");
         user.self=true;
@@ -209,8 +209,8 @@ public class UnigramChatHooksTest {
         check(UnigramPresence.dialogColor(user,0,null)==0, "bot excluded"); user.bot=false;
         user.support=true;
         check(UnigramPresence.dialogColor(user,0,null)==0, "support excluded"); user.support=false;
-        org.telegram.tgnet.TLRPC.User fresh=new org.telegram.tgnet.TLRPC.User();
-        fresh.id=user.id; fresh.status=new org.telegram.tgnet.TLRPC.UserStatus();
+        org.telegram.tlgen.TLGen_User fresh=new org.telegram.tlgen.TLGen_User();
+        fresh.id=user.id; fresh.status=new org.telegram.tlgen.TLGen_User.UserStatus();
         fresh.status.expires=now-1800;
         org.telegram.messenger.MessagesController.getInstance(1).users.put(user.id,fresh);
         check(UnigramPresence.dialogColor(user,1,null)==expected[4], "use current cell account and refreshed user");

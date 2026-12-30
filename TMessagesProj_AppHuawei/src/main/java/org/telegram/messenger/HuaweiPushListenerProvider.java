@@ -7,6 +7,8 @@ import android.text.TextUtils;
 import com.huawei.hms.aaid.HmsInstanceId;
 import com.huawei.hms.common.ApiException;
 
+import org.unigram.messenger.huawei.BuildConfig;
+
 public class HuaweiPushListenerProvider implements PushListenerController.IPushListenerServiceProvider {
     public final static HuaweiPushListenerProvider INSTANCE = new HuaweiPushListenerProvider();
 
@@ -16,6 +18,7 @@ public class HuaweiPushListenerProvider implements PushListenerController.IPushL
 
     @Override
     public boolean hasServices() {
+        if (BuildConfig.HUAWEI_APP_ID.isEmpty()) return false;
         if (hasServices == null) {
             try {
                 ApplicationLoader.applicationContext.getPackageManager().getPackageInfo("com.huawei.hwid", 0);
@@ -37,9 +40,10 @@ public class HuaweiPushListenerProvider implements PushListenerController.IPushL
 
     @Override
     public void onRequestPushToken() {
+        if (!hasServices()) return;
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                String token = HmsInstanceId.getInstance(ApplicationLoader.applicationContext).getToken(BuildVars.HUAWEI_APP_ID, "HCM");
+                String token = HmsInstanceId.getInstance(ApplicationLoader.applicationContext).getToken(BuildConfig.HUAWEI_APP_ID, "HCM");
                 SharedConfig.pushStringGetTimeEnd = SystemClock.elapsedRealtime();
 
                 if (!TextUtils.isEmpty(token)) {
