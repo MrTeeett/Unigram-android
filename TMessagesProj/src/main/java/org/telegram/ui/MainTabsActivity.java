@@ -1102,6 +1102,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean calls = getMessagesController().callsTabShown();
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
         if (!newsChanged && !callsChanged) {
+            if (!destroyed) checkUi_optionalTabsVisible(false);
             return;
         }
         if (destroyed) {
@@ -1173,7 +1174,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private void checkUi_optionalTabsVisible(boolean animated) {
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
+            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown
+                    && !org.unigram.android.settings.UnigramGeneralSettings.boolForDisplay("MainTabsHideContacts"), animated);
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);
         }

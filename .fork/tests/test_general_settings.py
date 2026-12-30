@@ -51,8 +51,10 @@ class GeneralSettingsTests(unittest.TestCase):
         literal = re.search(r"static final String JSON = (.*);", source).group(1)
         catalog = json.loads(json.loads(literal))
         rows = [row for group in catalog["groups"] for row in group["settings"]]
-        self.assertEqual(53, len([r for r in rows if not r.get("dependent")]))
+        self.assertEqual(54, len([r for r in rows if not r.get("dependent")]))
         self.assertTrue(all("android" in r["implemented"] for r in rows))
+        self.assertEqual([False], [r["default"] for r in rows if r["key"] == "HideNewsFeed"])
+        self.assertIn('UnigramGeneralSettings.bool("HideNewsFeed")', (JAVA / "org/telegram/messenger/MessagesController.java").read_text())
         activity = (SETTINGS / "UnigramGeneralSettingsActivity.java").read_text()
         self.assertIn("!UnigramGeneralSettings.available(key)", activity)
         self.assertIn("false, false, false", activity)
