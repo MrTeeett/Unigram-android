@@ -1,0 +1,37 @@
+schema_version: 1
+id: app-updates
+title: Stable and dev Unigram updates
+platforms:
+  - android
+owners:
+  - android-settings
+owned_paths:
+  - .fork/docs/app-updates.md
+  - .fork/features/app-updates.yml
+  - .fork/tests/UpdateFeedTest.java
+  - .fork/tools/package_update.py
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramUpdatesActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/updates/UnigramUpdater.java
+  - TMessagesProj/src/main/java/org/unigram/android/updates/UpdateFeed.java
+integration_paths:
+  - TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
+  - TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsActivity.java
+  - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramSettingsSearch.java
+hooks:
+  - unigram-general-tmessagesproj-src-main-java-org-telegram-ui-launchactivity-java
+  - unigram-updates-retire-telegram
+external_endpoints:
+  - https://github.com/MrTeeett/Unigram-android/releases/
+  - https://raw.githubusercontent.com/MrTeeett/Unigram-android/dev/updates/
+  - https://release-assets.githubusercontent.com/
+  - https://objects.githubusercontent.com/
+dependencies:
+  - network-policy
+acceptance_tests:
+  - id: unigram-updates-android
+    kind: unit
+    requirement: Run .fork/tests/UpdateFeedTest.java as described in .fork/docs/app-updates.md.
+  - id: unigram-updates-android-runtime
+    kind: manual
+    requirement: Check automatic and manual updates, channel persistence, rollback prevention and rejection of wrongly signed packages.

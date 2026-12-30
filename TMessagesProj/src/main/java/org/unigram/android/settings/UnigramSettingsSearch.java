@@ -46,6 +46,7 @@ final class UnigramSettingsSearch {
         addPage(entries, account, UnigramSecuritySettingsActivity::new);
         addPage(entries, account, UnigramSettingsTransferActivity::new);
         addPage(entries, account, UnigramServerSyncActivity::new);
+        addPage(entries, account, UnigramUpdatesActivity::new);
         entries.add(new Entry(UnigramGeneralSettings.russian() ? "Прокси" : "Proxies", "Unigram",
                 "proxy прокси VLESS Reality Xray VPN", org.telegram.ui.ProxyListActivity::new, false));
         entries.add(new Entry(LocaleController.getString(R.string.StickersName), "Unigram", "stickers стикеры",

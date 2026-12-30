@@ -35,6 +35,7 @@ public final class UnigramSettingsActivity extends UniversalFragment {
     private static final int PREMIUM_SETTINGS = 108;
     private static final int XRAY_SETTINGS = 109;
     private static final int SEARCH_MENU = 110;
+    private static final int UPDATES = 111;
     private boolean searching;
     private String searchQuery = "";
     private ArrayList<UnigramSettingsSearch.Entry> searchEntries = new ArrayList<>();
@@ -137,6 +138,8 @@ public final class UnigramSettingsActivity extends UniversalFragment {
                 R.drawable.msg_settings, org.unigram.android.proxy.UnigramXrayActivity.label("Прокси", "Proxies")));
         items.add(SettingCell.Factory.of(TRANSFER_SETTINGS, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom,
                 R.drawable.unigram_cloud_sync, org.unigram.android.security.UnigramEncryptionMode.label("Облачные настройки", "Cloud settings")));
+        items.add(SettingCell.Factory.of(UPDATES, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom,
+                R.drawable.msg_download_solar, UnigramUpdatesActivity.title()));
         if (UnigramGeneralSettings.bool("ShowStickersRowToplevel")) {
             items.add(SettingCell.Factory.of(STICKER_SETTINGS, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom,
                     R.drawable.msg2_sticker, LocaleController.getString(R.string.StickersName)));
@@ -164,6 +167,8 @@ public final class UnigramSettingsActivity extends UniversalFragment {
             presentFragment(new org.telegram.ui.ProxyListActivity());
         } else if (item.id == TRANSFER_SETTINGS) {
             UnigramCloudSettingsDialog.show(this);
+        } else if (item.id == UPDATES) {
+            presentFragment(new UnigramUpdatesActivity());
         } else if (item.id == STICKER_SETTINGS) {
             presentFragment(new StickersActivity(MediaDataController.TYPE_IMAGE, null));
         }

@@ -1062,18 +1062,20 @@ hooks:
       - general-settings
       - chat-settings
       - settings-sync
+      - app-updates
     owner: android-settings
-    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key. Open/close foreground sync notifications at the native lifecycle boundary.
+    purpose: Port the NagramX General setting at the native runtime boundary. Protect profile startup and storage with the OS device key. Open/close foreground sync notifications at the native lifecycle boundary. Run Unigram update checks on resume and unlock, and detach on destruction.
     anchor: org.unigram.android.settings.icons.IconsResources
     budget:
-      max_hunks: 13
-      max_added_lines: 38
+      max_hunks: 20
+      max_added_lines: 43
     acceptance:
       - device-profile-source
       - device-profile-runtime
       - general-settings-static-regression
       - chat-settings-regression
       - settings-server-runtime
+      - unigram-updates-android
   - id: unigram-general-tmessagesproj-src-main-java-org-telegram-ui-locationactivity-java
     path: TMessagesProj/src/main/java/org/telegram/ui/LocationActivity.java
     features:
@@ -4400,3 +4402,15 @@ hooks:
       max_added_lines: 5
     acceptance:
       - local-transcription-static
+  - id: unigram-updates-retire-telegram
+    path: TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java
+    features:
+      - app-updates
+    owner: android-settings
+    purpose: Discard persisted Telegram update prompts after migrating to Unigram releases.
+    anchor: preferences.edit().remove("appUpdate")
+    budget:
+      max_hunks: 1
+      max_added_lines: 3
+    acceptance:
+      - unigram-updates-android
