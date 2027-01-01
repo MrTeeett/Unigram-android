@@ -26,7 +26,9 @@ def collect(source, destination):
         label = remaining.pop(frozenset(abis), None)
         if label is None:
             raise ValueError(f"Unexpected or duplicate ABI set in {apk}: {sorted(abis)}")
-        missing = {f"lib/{abi}/{lib}" for abi in abis for lib in LIBRARIES} - names
+        required = {f"lib/{abi}/{lib}" for abi in abis for lib in LIBRARIES}
+        required.update(f"lib/{abi}/libunigram_gguf.so" for abi in abis & {"arm64-v8a", "x86_64"})
+        missing = required - names
         if missing:
             raise ValueError(f"Missing native libraries in {apk}: {sorted(missing)}")
         name = "Unigram.apk" if label == "universal" else f"Unigram-{label}.apk"

@@ -20,15 +20,18 @@ class ApkBundleTest(unittest.TestCase):
                     for abi in apks.ABIS if label == "universal" else [label]:
                         for library in apks.LIBRARIES:
                             archive.writestr(f"lib/{abi}/{library}", b"so")
+                        if abi in {"arm64-v8a", "x86_64"}:
+                            archive.writestr(f"lib/{abi}/libunigram_gguf.so", b"so")
             apks.collect(root, root / "dist")
             self.assertEqual({f.name for f in (root / "dist").iterdir()},
                              {"Unigram.apk"} | {f"Unigram-{abi}.apk" for abi in apks.ABIS})
-            with ZipFile(root / "x86.apk", "w") as archive:
-                archive.writestr("lib/x86/libgojni.so", b"so")
-            with self.assertRaisesRegex(ValueError, "Missing native libraries"):
+            with ZipFile(root / "x86_64.apk", "w") as archive:
+                for library in apks.LIBRARIES:
+                    archive.writestr(f"lib/x86_64/{library}", b"so")
+            with self.assertRaisesRegex(ValueError, "libunigram_gguf.so"):
                 apks.collect(root, root / "invalid")
             self.assertFalse((root / "invalid").exists())
-            (root / "x86.apk").unlink()
+            (root / "x86_64.apk").unlink()
             with self.assertRaisesRegex(ValueError, "Incomplete"):
                 apks.collect(root, root / "invalid")
 

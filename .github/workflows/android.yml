@@ -57,7 +57,7 @@ jobs:
           python3 -B .fork/tools/collect_apks.py | tee "$RUNNER_TEMP/apks.sha256"
           python3 -B .fork/tests/check_settings_localization.py dist/Unigram.apk
           echo '### Test-signed APKs (SHA-256)' >> "$GITHUB_STEP_SUMMARY"
-          sed 's/^/    /' "$RUNNER_TEMP/apks.sha256" >> "$GITHUB_STEP_SUMMARY"
+          sed -nE '/^[0-9a-f]{64}  /s/^/    /p' "$RUNNER_TEMP/apks.sha256" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
