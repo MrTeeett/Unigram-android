@@ -2665,7 +2665,7 @@ hooks:
     anchor: unigram_whisper
     budget:
       max_hunks: 10
-      max_added_lines: 17
+      max_added_lines: 18
     acceptance:
       - build-diagnostics-source
       - build-diagnostics-runtime

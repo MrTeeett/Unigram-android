@@ -23,6 +23,17 @@ def archive(entries):
 
 
 class XrayArtifactTests(unittest.TestCase):
+    def test_truncated_download_is_retried_before_caching(self):
+        data = archive([("libXray.aar", b"verified")])
+        pin = ("fixture.zip", hashlib.sha256(data).hexdigest(), ".aar")
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.dict(FETCH.ARTIFACTS, android=pin), \
+                patch.object(FETCH.urllib.request, "urlopen", side_effect=[io.BytesIO(data[:30]), io.BytesIO(data)]):
+            target = Path(directory) / "libXray.aar"
+            FETCH.fetch("android", target)
+            self.assertEqual(target.read_bytes(), b"verified")
+            self.assertEqual((target.parent / "fixture.zip").read_bytes(), data)
+
     def test_hash_mismatch_never_replaces_existing_binary(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -10,6 +10,9 @@ owned_paths:
   - .fork/features/build-diagnostics.yml
   - .fork/docs/build-diagnostics.md
   - .fork/gradle/dependency-consumer-rules.pro
+  - .github/workflows/android.yml
+  - .fork/tools/collect_apks.py
+  - .fork/tests/test_collect_apks.py
 integration_paths:
   - TMessagesProj/jni/CMakeLists.txt
   - TMessagesProj/jni/image.cpp
