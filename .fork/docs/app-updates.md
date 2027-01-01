@@ -4,7 +4,13 @@ Open **Unigram Settings → Unigram updates**. Stable releases and automatic che
 
 Unigram checks when the app returns to the foreground or is unlocked, at most once every six hours per channel unless you check manually. A failed manual check reports an error. Automatic failures are silent. No alarm or periodic background service is installed. Downloading requires your confirmation. Android may also ask to allow installation from Unigram and to confirm the package.
 
-## Publish a build
+## Automatic dev builds
+
+A successful Android workflow on `main` publishes the universal APK, four ABI-specific APKs and their checksums to the [dev prerelease](https://github.com/MrTeeett/Unigram-android/releases/tag/dev). These test builds use the public test certificate. Anyone with the public test key can sign a replacement APK. Use a private key for production.
+
+The workflow adds its run number to `APP_VERSION_CODE` before Gradle applies the flavor digit. Use a larger code for the next stable release. The generated `dev` branch and tag point to the same snapshot with `updates/org.unigram.messenger.json`. The app downloads the universal APK. Verification branches only build and check packages.
+
+## Publish a production build
 
 1. Use a public repository and your **own private release signing key**. Keep the application ID and signing certificate unchanged across channels. A build installed with a different certificate cannot be updated in place. Never distribute a build signed with a bundled or debug keystore.
 2. Build a universal APK with an increasing Gradle property such as **-PAPP_VERSION_CODE=7495** on the afat variant. The Android Gradle plugin adds a flavor digit. Use one increasing sequence for both channels. A version name alone cannot distinguish consecutive builds.
