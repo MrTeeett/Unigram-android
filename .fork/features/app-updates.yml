@@ -9,7 +9,9 @@ owned_paths:
   - .fork/docs/app-updates.md
   - .fork/features/app-updates.yml
   - .fork/tests/UpdateFeedTest.java
+  - .fork/tests/test_publish_android_dev.sh
   - .fork/tools/package_update.py
+  - .fork/tools/publish_android_dev.sh
   - TMessagesProj/src/main/java/org/unigram/android/settings/UnigramUpdatesActivity.java
   - TMessagesProj/src/main/java/org/unigram/android/updates/UnigramUpdater.java
   - TMessagesProj/src/main/java/org/unigram/android/updates/UpdateFeed.java
@@ -29,6 +31,9 @@ external_endpoints:
 dependencies:
   - network-policy
 acceptance_tests:
+  - id: unigram-dev-publication
+    kind: unit
+    requirement: Run bash .fork/tests/test_publish_android_dev.sh with Git, Bash, jq and Python.
   - id: unigram-updates-android
     kind: unit
     requirement: Run .fork/tests/UpdateFeedTest.java as described in .fork/docs/app-updates.md.

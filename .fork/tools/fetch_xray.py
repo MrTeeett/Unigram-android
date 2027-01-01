@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from http.client import IncompleteRead
 import io
 import os
 from pathlib import Path
@@ -55,8 +56,17 @@ def fetch(platform, output, archive_path=None):
         request = urllib.request.Request(
             f"https://github.com/XTLS/libXray/releases/download/{VERSION}/{name}",
             headers={"User-Agent": "Unigram-build"})
-        with urllib.request.urlopen(request, timeout=90) as response:
-            data = response.read(MAX_ARCHIVE + 1)
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    data = response.read(MAX_ARCHIVE + 1)
+                if len(data) > MAX_ARCHIVE or hashlib.sha256(data).hexdigest() == digest:
+                    break
+            except (OSError, IncompleteRead):
+                if attempt:
+                    raise
+            if not attempt:
+                print("Retrying libXray download after an incomplete or invalid response.", file=sys.stderr)
     if len(data) > MAX_ARCHIVE or hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("Official libXray archive SHA256 mismatch")
     binary = library(data, suffix)
@@ -77,7 +87,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         fetch(args.platform, args.output, args.archive)
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
-        print(f"libXray dependency unavailable: {type(error).__name__}. "
+    except (OSError, IncompleteRead, ValueError, zipfile.BadZipFile) as error:
+        detail = str(error) if isinstance(error, ValueError) else type(error).__name__
+        print(f"libXray dependency unavailable: {detail}. "
               "Allow HTTPS downloads or supply the official ZIP with --archive.", file=sys.stderr)
         sys.exit(1)
