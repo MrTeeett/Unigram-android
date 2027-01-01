@@ -1,0 +1,10 @@
+{
+  "channel": "dev",
+  "storage": "release",
+  "package": "org.unigram.messenger",
+  "version": "13.5.0",
+  "build": 74999,
+  "file": "Unigram-53190343277-1.apk",
+  "size": 175881215,
+  "sha256": "d1ac7ab71ca531e24d87032a61ff9b05597a3cc85ea0a30172d7d442966c1862"
+}
